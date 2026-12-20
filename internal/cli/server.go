@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -39,10 +40,11 @@ func runServer(args []string) error {
 
 	capacity := int(*window / *interval)
 	srv := server.New(client, &http.Client{Timeout: *perSource}, collect.Options{
-		Namespace:     namespace,
-		AgentSelector: *agentSelector,
-		AgentPort:     *agentPort,
-		PerSource:     *perSource,
+		Namespace:        namespace,
+		PlannedShutdowns: strings.Split(os.Getenv("PLANNED_SHUTDOWNS"), ","),
+		AgentSelector:    *agentSelector,
+		AgentPort:        *agentPort,
+		PerSource:        *perSource,
 	}, *interval, capacity)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

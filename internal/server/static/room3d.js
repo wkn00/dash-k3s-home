@@ -20,7 +20,7 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 import {
   modelFor, nodeIndicators, podsByNode, roomAlert, layoutRoom,
   PITCH, ROW_GAP, TRAY_MARGIN, SHELF_Y, SHELF_GAP, SHELF_Z, SHELF_PITCH, PER_SHELF,
-} from "./room3d-logic.js?v=18";
+} from "./room3d-logic.js?v=19";
 
 const YAW = 0;                // square to the wall
 const WALL_Z = -5.2;
@@ -260,6 +260,17 @@ function drawLaptopScreen(x, W, H, d) {
   const pct = v => (v == null ? "—" : Math.round(v * 100) + "%");
   const col = v => (v == null ? "#4a5360" : v < 0.6 ? "#22c55e" : v < 0.85 ? "#f59e0b" : "#ef4444");
   x.textBaseline = "alphabetic";
+
+  if (n.shutdown) {
+    x.textAlign = "center";
+    x.fillStyle = "#94a3b8";
+    font(32, 600);
+    x.fillText("PLANNED SHUTDOWN", W / 2, H * 0.57);
+    x.fillStyle = "#e2e8f0";
+    font(66, 700);
+    x.fillText(d.name, W / 2, H * 0.46, W - 80);
+    return;
+  }
 
   // header
   begin(0);
@@ -930,7 +941,7 @@ function drawTag(tag, name, summary, sub) {
   tag.userData.key = key;
   const c = tag.userData.canvas, x = c.getContext("2d");
   x.clearRect(0, 0, c.width, c.height);
-  const accent = !summary ? "#64748b" : summary.state === "bad" ? "#ef4444" : summary.state === "warn" ? "#f59e0b" : "#22c55e";
+  const accent = !summary || summary.state === "off" ? "#94a3b8" : summary.state === "bad" ? "#ef4444" : summary.state === "warn" ? "#f59e0b" : "#22c55e";
   // plate, with a thin lit rim
   const plate = x.createLinearGradient(0, 8, 0, 248);
   plate.addColorStop(0, "#1b2634"); plate.addColorStop(1, "#0d141d");
@@ -955,7 +966,7 @@ function drawTag(tag, name, summary, sub) {
   }
   if (summary) {
     const pillW = 296, pillH = 112, px = 1016 - 44 - pillW, py = 128 - pillH / 2;
-    x.fillStyle = summary.state === "bad" ? "rgba(239,68,68,0.22)" : summary.state === "warn" ? "rgba(245,158,11,0.2)" : "rgba(34,197,94,0.16)";
+    x.fillStyle = summary.state === "off" ? "#334155" : summary.state === "bad" ? "rgba(239,68,68,0.22)" : summary.state === "warn" ? "rgba(245,158,11,0.2)" : "rgba(34,197,94,0.16)";
     x.beginPath(); x.roundRect(px, py, pillW, pillH, pillH / 2); x.fill();
     x.fillStyle = accent;
     x.beginPath(); x.arc(px + 44, 128, 14, 0, Math.PI * 2); x.fill();
@@ -1009,6 +1020,12 @@ export function mount(container, opts = {}) {
   pill.insertBefore(navStatus, pill.children[2]);
   navWrap.appendChild(pill);
   container.appendChild(navWrap);
+
+  const inspect = css(document.createElement("button"),
+    "position:absolute;top:14px;left:14px;z-index:3;max-width:calc(100% - 28px);padding:11px 15px;text-align:left;border-radius:10px;font:500 13px/1.6 system-ui;white-space:pre-line;cursor:pointer;" + GLASS);
+  inspect.hidden = true;
+  inspect.onclick = () => { if (selected && opts.onDetails) opts.onDetails(selected); };
+  container.appendChild(inspect);
 
   const scene = new THREE.Scene();
   scene.background = DAY_BG.clone();
@@ -1172,7 +1189,17 @@ export function mount(container, opts = {}) {
     // the viewer, the laptop cables climb up to it
     swGroup.position.set(0, SHELF_Y, SHELF_Z);
     swGroup.scale.setScalar(SW_SCALE);
-    swGroup.add(box(swW, 0.24, 0.62, mat(0x1a1d22, { metalness: 0.5, roughness: 0.45 }), 0, 0.12, 0));
+    const chassis = new THREE.Mesh(roundedSlab(swW, 0.6, 0.24, 0.04),
+      mat(0x28364a, { metalness: 0.55, roughness: 0.38 }));
+    chassis.castShadow = true;
+    swGroup.add(chassis);
+    const steel = mat(0x8899af, { metalness: 0.65, roughness: 0.34 });
+    const inset = mat(0x05090e);
+    for (const side of [-1, 1]) {
+      const x = side * (swW / 2 - 0.15);
+      for (let i = 0; i < 5; i++) swGroup.add(box(0.012, 0.002, 0.32, inset, x + (i - 2) * 0.034, 0.241, 0));
+      swGroup.add(box(0.14, 0.014, 0.01, steel, x, 0.15, 0.31));
+    }
     const pp = portPitch(ports, swW);
     for (let k = 0; k < ports; k++) {
       const x = (k - (ports - 1) / 2) * pp;
@@ -1181,7 +1208,9 @@ export function mount(container, opts = {}) {
       l.position.set(x, 0.15, 0.312);
       swGroup.add(l);
       swLeds.push(m);
-      swGroup.add(box(Math.min(0.12, pp * 0.7), 0.06, 0.012, mat(0x050607), x, 0.075, 0.312));
+      const jackW = Math.min(0.12, pp * 0.7);
+      swGroup.add(box(jackW + 0.018, 0.09, 0.012, steel, x, 0.075, 0.311),
+        box(jackW, 0.07, 0.012, inset, x, 0.075, 0.318));
     }
 
     // wall shelves for the devices that are not laptop-shaped: one plank per
@@ -1280,6 +1309,7 @@ export function mount(container, opts = {}) {
       const j = e.slot.index - layout.trayCount;
       const left = j % 2 === 0, tier = Math.floor(j / 2);
       const k = left ? geo.extra / 2 - 1 - tier : n + geo.extra / 2 + tier;
+      e.port = k;
       const port = switchPort(k);
       const u = k - (geo.ports - 1) / 2;
       const zl = back - 0.35 - 0.08 * Math.abs(u);
@@ -1301,6 +1331,7 @@ export function mount(container, opts = {}) {
     const x = e.root.position.x, z0 = e.root.position.z;
     const gx = x + side * PITCH / 2 + (shared ? -side * 0.09 : 0);
     const k = col + geo.extra / 2;
+    e.port = k;
     const port = switchPort(k);
     const u = k - (geo.ports - 1) / 2;
     const laneZ = z0 + LANE0 + LANE_STEP * Math.abs(col - mid);
@@ -1317,7 +1348,7 @@ export function mount(container, opts = {}) {
   }
   function buildCable(e) {
     if (e.cable) { tray.remove(e.cable); disposeTree(e.cable); }
-    e.cable = null; e.curve = null; e.pulses = [];
+    e.port = null; e.cable = null; e.curve = null; e.pulses = [];
     if (!e.model || !e.model.jack) return;
     e.curve = new THREE.CatmullRomCurve3(cablePoints(e), false, "centripetal");
     const tube = new THREE.Mesh(
@@ -1361,8 +1392,8 @@ export function mount(container, opts = {}) {
     const down = e.target && !e.target.ready;
     const unhealthy = e.podInfo.unhealthy;
     drawTag(e.tag, e.name, {
-      text: down ? "DOWN" : e.podInfo.total + (e.podInfo.total === 1 ? " pod" : " pods"),
-      state: down || unhealthy > 0 && unhealthy * 4 >= e.podInfo.total ? "bad" : unhealthy > 0 ? "warn" : "ok",
+      text: e.info.shutdown ? "OFF" : down ? "DOWN" : e.podInfo.total + (e.podInfo.total === 1 ? " pod" : " pods"),
+      state: e.info.shutdown ? "off" : down || unhealthy > 0 && unhealthy * 4 >= e.podInfo.total ? "bad" : unhealthy > 0 ? "warn" : "ok",
     }, e.info && (e.info.displayName && e.info.displayName !== e.name ? e.info.displayName : e.info.deviceModel || e.info.deviceClass));
   }
 
@@ -1443,7 +1474,7 @@ export function mount(container, opts = {}) {
       e.info = n;
       if (isNew) e.cur = { ...e.target };
       syncPods(e, pods.get(slot.name));
-      syncAlert(e, !e.target.ready || (e.podInfo && e.podInfo.unhealthy > 0));
+      syncAlert(e, (!n.shutdown && !e.target.ready) || (e.podInfo && e.podInfo.unhealthy > 0));
     }
     for (const [name, e] of [...entries]) {
       if (!seen.has(name)) { removeEntry(e); entries.delete(name); }
@@ -1466,8 +1497,8 @@ export function mount(container, opts = {}) {
     const top = layout.shelves ? SHELF_Y + (layout.shelves - 1) * SHELF_GAP + 1.6 : 2.2;
     const apron = layout.floorCount ? 0.9 : 0;      // the floor device sticks out in front of the lanes
     const d = Math.max(8.4, halfW * 1.15 + 2.2 + depth * 0.4, top * 1.75) + apron;
-    home.target.set(0, Math.max(0.8, top * 0.38), 0.95 - depth * 0.3 + apron * 0.5);
-    home.pos.set(0, 1.5 + d * 0.36, home.target.z + d * 0.92);
+    home.target.set(0, Math.max(0.8, top * 0.26), 0.95 - depth * 0.3 + apron * 0.5);
+    home.pos.set(d * 0.26, 1.5 + d * 0.42, home.target.z + d * 0.96);
     controls.maxDistance = Math.max(14, d * 1.9);
     if (!flyIn && !anim && !selected) { camera.position.copy(home.pos); controls.target.copy(home.target); }
   }
@@ -1528,6 +1559,14 @@ export function mount(container, opts = {}) {
 
   function updateNavStatus() {
     const names = layout.slots.map(sl => sl.name);
+    const n = entries.get(selected)?.info;
+    inspect.hidden = !n;
+    if (n) {
+      const pct = v => v == null ? "—" : Math.round(v) + "%";
+      const state = n.shutdown ? "Planned shutdown" : n.ready ? "Ready" : "NotReady";
+      const stats = n.ready ? "\nCPU " + pct(n.cpuPercent) + "   ·   RAM " + pct(n.memPercent) + "   ·   Disk " + pct(n.diskPercent) : "";
+      inspect.textContent = n.name + "   ·   " + state + "   ·   Details ↗" + stats;
+    }
     navStatus.textContent = selected && names.includes(selected)
       ? `${selected} · ${names.indexOf(selected) + 1} of ${names.length}`
       : names.length ? `${names.length} device${names.length === 1 ? "" : "s"}` : "No devices";
@@ -1684,7 +1723,11 @@ export function mount(container, opts = {}) {
       c.ready = tg.ready;
       c.charging = tg.charging;
       e.model.update(c, t, dt, motion);
-      if (e.cable) e.cable.children[0].material.color.setHex(0xf2f3f4).lerp(CABLE_NIGHT, night);
+      if (e.cable) {
+        const jacket = e.cable.children[0].material.color;
+        if (e.info.shutdown) jacket.setHex(0x556375);
+        else jacket.setHex(0xf2f3f4).lerp(CABLE_NIGHT, night);
+      }
 
       const targetLift = e === hovered || e.name === selected ? 0.07 : 0;
       e.lift += (targetLift - e.lift) * k;
@@ -1701,10 +1744,12 @@ export function mount(container, opts = {}) {
         }
       }
     }
-    swLeds.forEach((m, i) => {
-      const on = motion ? Math.sin(t * 7 + i * 1.7) > -0.2 : true;
-      m.color.copy(BAR_GOOD).multiplyScalar(on ? 1 : 0.15);
-    });
+    for (const m of swLeds) m.color.copy(BAR_OFF);
+    for (const e of entries.values()) {
+      if (!e.target.ready || !swLeds[e.port]) continue;
+      const on = !motion || Math.sin(t * 7 + e.port * 1.7) > -0.2;
+      swLeds[e.port].color.copy(BAR_GOOD).multiplyScalar(on ? 1 : 0.15);
+    }
 
     if (selected && entries.has(selected)) {
       const se = entries.get(selected);
@@ -1775,6 +1820,7 @@ export function mount(container, opts = {}) {
     renderer.dispose();
     canvas.remove();
     navWrap.remove();
+    inspect.remove();
   }
 
   resize();

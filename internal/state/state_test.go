@@ -371,3 +371,25 @@ func TestAssembleCarriesHardwareSpec(t *testing.T) {
 		t.Errorf("wk1 cores/mem = %v/%v, want 4/8e9", wk1.CPUCores, wk1.MemTotalBytes)
 	}
 }
+
+func TestShutdownPreservesActiveFailures(t *testing.T) {
+	raw := collect.Raw{
+		Nodes:     []kube.Node{{Name: "active", Ready: true, CPUCapacityCores: 4}, {Name: "off", Shutdown: true, CPUCapacityCores: 8}},
+		Pods:      []kube.Pod{{Name: "agent-a", NodeName: "active", Phase: "Running", Ready: true, DaemonSet: "agent"}, {Name: "agent-b", NodeName: "off", Phase: "Running", DaemonSet: "agent"}, {Name: "done", Phase: "Failed", Reason: "Shutdown"}, {Name: "failed", Phase: "Failed", Reason: "Error"}},
+		Workloads: []kube.Workload{{Kind: "DaemonSet", Name: "agent", Ready: 1, Desired: 2}},
+		Warnings:  []kube.Event{{Object: "Node/off", Reason: "NodeNotReady"}, {Object: "Node/active", Reason: "NodeNotReady"}},
+	}
+	got := Assemble(raw, ring.NewSet(10), time.Second)
+	if got.Fleet.Shutdown != 1 || got.Fleet.Ready != 1 || got.Fleet.CPUCores != 4 || got.Fleet.WorkloadsDegraded != 0 || got.Workloads[0].Shutdown != 1 || len(got.Events) != 1 || got.Events[0].Object != "Node/active" {
+		t.Fatal(got)
+	}
+	for _, p := range got.Pods {
+		if p.Shutdown != (p.Name == "agent-b" || p.Name == "done") || p.Healthy != (p.Name != "failed") {
+			t.Error(p)
+		}
+	}
+	raw.Pods[0].Ready = false
+	if Assemble(raw, ring.NewSet(10), time.Second).Fleet.WorkloadsDegraded != 1 {
+		t.Fatal("active failure masked")
+	}
+}

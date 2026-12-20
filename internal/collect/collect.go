@@ -19,10 +19,11 @@ import (
 )
 
 type Options struct {
-	Namespace     string
-	AgentSelector string
-	AgentPort     int
-	PerSource     time.Duration
+	PlannedShutdowns []string
+	Namespace        string
+	AgentSelector    string
+	AgentPort        int
+	PerSource        time.Duration
 	// AgentURL builds the /hw URL for an agent pod. Overridden in tests;
 	// in production it is the pod IP and the agent port.
 	AgentURL func(kube.Pod) string
@@ -36,20 +37,21 @@ func (o Options) agentURL(p kube.Pod) string {
 }
 
 type Raw struct {
-	At          time.Time
-	Nodes       []kube.Node
-	Pods        []kube.Pod
-	Workloads   []kube.Workload
-	Warnings    []kube.Event
-	Namespaces  []kube.Namespace
-	Quotas      []kube.ResourceQuota
-	LimitRanges []kube.LimitRange
-	PVCs        []kube.PersistentVolumeClaim
-	Services    []kube.Service
-	Usage       map[string]kube.Usage
-	FS          map[string]kube.Filesystem
-	HW          map[string]hw.Snapshot
-	Degraded    []string
+	RunningAgents *int
+	At            time.Time
+	Nodes         []kube.Node
+	Pods          []kube.Pod
+	Workloads     []kube.Workload
+	Warnings      []kube.Event
+	Namespaces    []kube.Namespace
+	Quotas        []kube.ResourceQuota
+	LimitRanges   []kube.LimitRange
+	PVCs          []kube.PersistentVolumeClaim
+	Services      []kube.Service
+	Usage         map[string]kube.Usage
+	FS            map[string]kube.Filesystem
+	HW            map[string]hw.Snapshot
+	Degraded      []string
 }
 
 // gatherer serialises writes from the fan-out goroutines.
@@ -140,7 +142,17 @@ func Sample(ctx context.Context, c *kube.Client, hc *http.Client, opts Options) 
 
 	// Phase two: the per-node work, which needed phase one's lists.
 	var mu sync.Mutex
-	for _, node := range raw.Nodes {
+	shutdown := map[string]bool{}
+	planned := map[string]bool{}
+	for _, name := range opts.PlannedShutdowns {
+		planned[name] = true
+	}
+	for i, node := range raw.Nodes {
+		if planned[node.Name] && !node.ControlPlane && node.Cordoned && !node.Ready {
+			raw.Nodes[i].Shutdown = true
+			shutdown[node.Name] = true
+			continue
+		}
 		wg.Add(1)
 		go func(name string) {
 			defer wg.Done()
@@ -156,7 +168,16 @@ func Sample(ctx context.Context, c *kube.Client, hc *http.Client, opts Options) 
 			mu.Unlock()
 		}(node.Name)
 	}
+	if agentPods != nil {
+		raw.RunningAgents = new(int)
+	}
 	for _, pod := range agentPods {
+		if shutdown[pod.NodeName] || pod.Deleting {
+			continue
+		}
+		if pod.Phase == "Running" {
+			(*raw.RunningAgents)++
+		}
 		if pod.IP == "" || pod.NodeName == "" {
 			// Not scheduled or not assigned an IP yet; it will appear on
 			// a later sample.

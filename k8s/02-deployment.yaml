@@ -25,9 +25,12 @@ spec:
         - name: ghcr-creds
       containers:
         - name: k3s-dash
-          image: ghcr.io/wkn00/k3s-dash:0.21.3
+          image: ghcr.io/wkn00/k3s-dash:0.22.0
           args: ["server", "--addr=:8080"]
           env:
+            # Only cordoned, non-ready workers in this list count as planned shutdowns.
+            - name: PLANNED_SHUTDOWNS
+              value: "wk1,wk2,wk4,wk5"
             - name: POD_NAMESPACE
               valueFrom:
                 fieldRef:

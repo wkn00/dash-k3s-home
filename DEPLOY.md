@@ -19,8 +19,8 @@ Checked against the live cluster, because it changes the manifests.
 ## Deploy
 
 ```bash
-docker build -t ghcr.io/wkn00/k3s-dash:0.2.0 .
-docker push ghcr.io/wkn00/k3s-dash:0.2.0
+docker build -t ghcr.io/wkn00/k3s-dash:0.22.0 .
+docker push ghcr.io/wkn00/k3s-dash:0.22.0
 
 kubectl apply -f k8s/00-namespace.yaml
 
@@ -105,6 +105,21 @@ In the Cloudflare dashboard, add a public hostname to the existing tunnel:
 **Attach an Access policy to the hostname at the same time you create it.**
 The app has no login of its own, by design: that URL shows every
 namespace's workloads and every node's state to anyone who reaches it.
+
+## Planned shutdowns
+
+The server reads `PLANNED_SHUTDOWNS` from the Deployment. The supplied
+manifest lists `wk1,wk2,wk4,wk5`. A listed worker only appears as shut down
+while cordoned and non-ready. A ready worker returns to the active view
+automatically. Remove workers from the list when retiring this arrangement.
+An empty list restores normal readiness checks for every node.
+
+The headline counts running, non-terminating dashboard agent pods outside
+the shutdown group. The Workloads panel covers the wider cluster. The
+dashboard skips hardware probes for shut-down workers and leaves them out
+of capacity totals. It keeps the original DaemonSet ready and desired
+counts visible, and labels a shortfall as planned only when all placements
+are accounted for and all active pods are ready.
 
 ## Upgrading
 

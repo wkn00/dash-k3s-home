@@ -13,6 +13,8 @@ const fleetKey = "__fleet__"
 // per-node percentages lets a busy 4-core board outvote an idle 16-core
 // one, and the resulting number describes no machine that exists.
 type Fleet struct {
+	Shutdown          int                   `json:"shutdown"`
+	RunningAgents     *int                  `json:"runningAgents"`
 	Devices           int                   `json:"devices"`
 	Ready             int                   `json:"ready"`
 	OnBattery         int                   `json:"onBattery"`
@@ -53,6 +55,10 @@ func summarise(nodes []Node, workloads []Workload) Fleet {
 	var cpu, mem, disk weighted
 
 	for _, n := range nodes {
+		if n.Shutdown {
+			fleet.Shutdown++
+			continue
+		}
 		if n.Ready {
 			fleet.Ready++
 		}

@@ -7,6 +7,7 @@ package state
 
 import (
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/wkn00/k3s-dash/internal/collect"
@@ -28,6 +29,7 @@ var SeriesMetrics = []string{"cpuPercent", "memPercent", "tempC", "batteryPercen
 var FleetSeriesMetrics = []string{"cpuPercent", "memPercent", "diskPercent", "tempC"}
 
 type Node struct {
+	Shutdown       bool                  `json:"shutdown"`
 	Name           string                `json:"name"`
 	DisplayName    *string               `json:"displayName"`
 	Ready          bool                  `json:"ready"`
@@ -59,6 +61,7 @@ type Node struct {
 }
 
 type Workload struct {
+	Shutdown  int    `json:"shutdown"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	Kind      string `json:"kind"`
@@ -73,6 +76,7 @@ type Workload struct {
 // Pending, Succeeded, Failed, Unknown), so the status pill never invents
 // wording the cluster didn't say.
 type Pod struct {
+	Shutdown  bool      `json:"shutdown"`
 	Namespace string    `json:"namespace"`
 	Name      string    `json:"name"`
 	Node      string    `json:"node"`
@@ -201,10 +205,13 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 		podsPerNode[pod.NodeName]++
 	}
 
+	shutdownNodes := map[string]bool{}
 	for _, kn := range raw.Nodes {
+		shutdownNodes[kn.Name] = kn.Shutdown
 		n := Node{
 			Name:           kn.Name,
 			Ready:          kn.Ready,
+			Shutdown:       kn.Shutdown,
 			ControlPlane:   kn.ControlPlane,
 			KubeletVersion: kn.KubeletVersion,
 			OSImage:        kn.OSImage,
@@ -216,7 +223,7 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 			MemTotalBytes:  kn.MemoryCapacityBytes,
 			PodCount:       podsPerNode[kn.Name],
 		}
-		if usage, ok := raw.Usage[kn.Name]; ok {
+		if usage, ok := raw.Usage[kn.Name]; ok && !kn.Shutdown {
 			n.CPUPercent = ratio(usage.CPUCores, kn.CPUCapacityCores)
 			used := usage.MemoryBytes
 			n.MemUsedBytes = &used
@@ -266,12 +273,29 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 			Desired:   kw.Desired,
 			Healthy:   kw.Ready >= kw.Desired,
 		}
+		// Only discount a DaemonSet gap when we can account for every
+		// desired placement, including the pods on powered-off workers.
+		placed := map[string]bool{}
 		// Restarts are attributed by label selector, not by name prefix:
 		// "gsm-frontend-*" would also swallow a "gsm-frontend-canary".
 		for _, pod := range raw.Pods {
+			if kw.Kind == "DaemonSet" && pod.Namespace == kw.Namespace && pod.DaemonSet == kw.Name && !pod.Deleting && pod.NodeName != "" {
+				placed[pod.NodeName] = pod.Ready
+			}
 			if pod.Namespace == kw.Namespace && kube.MatchesSelector(pod.Labels, kw.Selector) {
 				w.Restarts += pod.Restarts
 			}
+		}
+		if len(placed) == w.Desired && !w.Healthy {
+			allActiveReady := true
+			for name, ready := range placed {
+				if shutdownNodes[name] {
+					w.Shutdown++
+				} else if !ready {
+					allActiveReady = false
+				}
+			}
+			w.Healthy = allActiveReady && w.Ready+w.Shutdown >= w.Desired
 		}
 		snap.Workloads = append(snap.Workloads, w)
 	}
@@ -297,12 +321,14 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 				break
 			}
 		}
+		shutdown := pod.Reason == "Shutdown" || (shutdownNodes[pod.NodeName] && (pod.Phase == "Running" || pod.Phase == "Unknown"))
 		snap.Pods = append(snap.Pods, Pod{
 			Namespace: pod.Namespace,
 			Name:      pod.Name,
 			Node:      pod.NodeName,
 			Phase:     pod.Phase,
-			Healthy:   pod.Phase == "Running" || pod.Phase == "Succeeded",
+			Shutdown:  shutdown,
+			Healthy:   shutdown || pod.Phase == "Running" || pod.Phase == "Succeeded",
 			Restarts:  pod.Restarts,
 			CreatedAt: pod.CreatedAt,
 			Workload:  owner,
@@ -408,6 +434,7 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 	})
 
 	snap.Fleet = summarise(snap.Nodes, snap.Workloads)
+	snap.Fleet.RunningAgents = raw.RunningAgents
 	// The fleet strip draws its own sparklines, so the aggregate needs a
 	// history of its own — recomputing one from the node series would
 	// average percentages the same way summarise refuses to.
@@ -419,6 +446,9 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 
 	cutoff := raw.At.Add(-EventWindow)
 	for _, ev := range raw.Warnings {
+		if name, ok := strings.CutPrefix(ev.Object, "Node/"); ok && ev.Reason == "NodeNotReady" && shutdownNodes[name] {
+			continue
+		}
 		if ev.At.Before(cutoff) {
 			continue
 		}

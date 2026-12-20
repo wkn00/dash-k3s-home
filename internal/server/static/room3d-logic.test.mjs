@@ -132,3 +132,12 @@ test("layoutRoom with no nodes", () => {
   assert.deepEqual(layoutRoom(undefined).slots, []);
   assert.equal(layoutRoom([]).rows, 1);
 });
+
+test("planned shutdown is neutral without hiding an active failure", () => {
+  const snapshot = { nodes: [{ ready: false, shutdown: true }, { ready: true }],
+    pods: [{ node: "off", shutdown: true, healthy: false }] };
+  assert.equal(roomAlert(snapshot), "ok");
+  assert.equal(podsByNode(snapshot).size, 0);
+  snapshot.nodes[1].ready = false;
+  assert.equal(roomAlert(snapshot), "bad");
+});

@@ -6,6 +6,11 @@ import (
 )
 
 type objectMeta struct {
+	OwnerReferences []struct {
+		Kind, Name string
+		Controller bool
+	} `json:"ownerReferences"`
+	DeletionTimestamp *time.Time        `json:"deletionTimestamp"`
 	Name              string            `json:"name"`
 	Namespace         string            `json:"namespace"`
 	Labels            map[string]string `json:"labels"`
@@ -16,6 +21,9 @@ type objectMeta struct {
 func (c *Client) Nodes(ctx context.Context) ([]Node, error) {
 	var raw struct {
 		Items []struct {
+			Spec struct {
+				Unschedulable bool `json:"unschedulable"`
+			} `json:"spec"`
 			Metadata objectMeta `json:"metadata"`
 			Status   struct {
 				Conditions []struct {
@@ -45,6 +53,7 @@ func (c *Client) Nodes(ctx context.Context) ([]Node, error) {
 	out := make([]Node, 0, len(raw.Items))
 	for _, item := range raw.Items {
 		n := Node{
+			Cordoned:       item.Spec.Unschedulable,
 			Name:           item.Metadata.Name,
 			KubeletVersion: item.Status.NodeInfo.KubeletVersion,
 			OSImage:        item.Status.NodeInfo.OSImage,
@@ -88,8 +97,10 @@ func (c *Client) podsFrom(ctx context.Context, path string) ([]Pod, error) {
 				NodeName string `json:"nodeName"`
 			} `json:"spec"`
 			Status struct {
-				Phase             string `json:"phase"`
-				PodIP             string `json:"podIP"`
+				Conditions        []struct{ Type, Status string } `json:"conditions"`
+				Reason            string                          `json:"reason"`
+				Phase             string                          `json:"phase"`
+				PodIP             string                          `json:"podIP"`
 				ContainerStatuses []struct {
 					RestartCount int `json:"restartCount"`
 				} `json:"containerStatuses"`
@@ -102,6 +113,8 @@ func (c *Client) podsFrom(ctx context.Context, path string) ([]Pod, error) {
 	out := make([]Pod, 0, len(raw.Items))
 	for _, item := range raw.Items {
 		p := Pod{
+			Reason:    item.Status.Reason,
+			Deleting:  item.Metadata.DeletionTimestamp != nil,
 			Name:      item.Metadata.Name,
 			Namespace: item.Metadata.Namespace,
 			NodeName:  item.Spec.NodeName,
@@ -109,6 +122,16 @@ func (c *Client) podsFrom(ctx context.Context, path string) ([]Pod, error) {
 			Labels:    item.Metadata.Labels,
 			CreatedAt: item.Metadata.CreationTimestamp,
 			IP:        item.Status.PodIP,
+		}
+		for _, cond := range item.Status.Conditions {
+			if cond.Type == "Ready" {
+				p.Ready = cond.Status == "True"
+			}
+		}
+		for _, owner := range item.Metadata.OwnerReferences {
+			if owner.Controller && owner.Kind == "DaemonSet" {
+				p.DaemonSet = owner.Name
+			}
 		}
 		for _, cs := range item.Status.ContainerStatuses {
 			p.Restarts += cs.RestartCount

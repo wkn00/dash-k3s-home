@@ -17,13 +17,18 @@ import (
 // so a test can make exactly one source fail.
 func cluster(t *testing.T, fail map[string]int) *kube.Client {
 	t.Helper()
+	return clusterWithWorker(t, fail, `"status":{"conditions":[{"type":"Ready","status":"True"}],`)
+}
+
+func clusterWithWorker(t *testing.T, fail map[string]int, worker string) *kube.Client {
+	t.Helper()
 	bodies := map[string]string{
 		"/api/v1/nodes": `{"items":[
 		 {"metadata":{"name":"wk","labels":{"node-role.kubernetes.io/control-plane":"true"}},
 		  "status":{"conditions":[{"type":"Ready","status":"True"}],"nodeInfo":{"kubeletVersion":"v1.35.5+k3s1"},
 		            "capacity":{"cpu":"8","memory":"16308880Ki"}}},
 		 {"metadata":{"name":"wk1","labels":{}},
-		  "status":{"conditions":[{"type":"Ready","status":"True"}],"nodeInfo":{"kubeletVersion":"v1.35.5+k3s1"},
+		  ` + worker + `"nodeInfo":{"kubeletVersion":"v1.35.5+k3s1"},
 		            "capacity":{"cpu":"4","memory":"8154440Ki"}}}]}`,
 		"/api/v1/pods":                          `{"items":[{"metadata":{"name":"gsm-frontend-a","namespace":"gsm","labels":{"app":"gsm-frontend"}},"spec":{"nodeName":"wk1"},"status":{"phase":"Running","podIP":"10.42.1.5","containerStatuses":[{"restartCount":2}]}}]}`,
 		"/apis/apps/v1/deployments":             `{"items":[{"metadata":{"name":"gsm-frontend","namespace":"gsm"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"gsm-frontend"}}},"status":{"readyReplicas":1}}]}`,
@@ -235,5 +240,29 @@ func TestSampleBoundsASlowSource(t *testing.T) {
 	}
 	if len(got.Degraded) == 0 {
 		t.Error("Degraded is empty, want the timed-out agents listed")
+	}
+}
+
+func TestPlannedShutdown(t *testing.T) {
+	_, url := agents(t, nil)
+	o := opts(url)
+	o.PlannedShutdowns = []string{"wk1"}
+	for _, tc := range []struct {
+		ready             string
+		cordoned, planned bool
+	}{
+		{"Unknown", true, true}, {"True", true, false}, {"Unknown", false, false},
+	} {
+		worker := fmt.Sprintf(`"spec":{"unschedulable":%t},"status":{"conditions":[{"type":"Ready","status":"%s"}],`, tc.cordoned, tc.ready)
+		got := Sample(context.Background(), clusterWithWorker(t, nil, worker), http.DefaultClient, o)
+		_, fs := got.FS["wk1"]
+		_, hw := got.HW["wk1"]
+		want := 2
+		if tc.planned {
+			want = 1
+		}
+		if got.Nodes[1].Shutdown != tc.planned || fs == tc.planned || hw == tc.planned || got.RunningAgents == nil || *got.RunningAgents != want || len(got.Degraded) != 0 {
+			t.Errorf("worker %+v, sample %+v", tc, got)
+		}
 	}
 }

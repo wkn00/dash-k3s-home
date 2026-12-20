@@ -43,7 +43,7 @@ export function nodeIndicators(node) {
 export function podsByNode(snapshot) {
   const out = new Map();
   for (const p of (snapshot && snapshot.pods) || []) {
-    if (!p || !p.node) continue;
+    if (!p || !p.node || p.shutdown) continue;
     let g = out.get(p.node);
     if (!g) { g = { total: 0, unhealthy: 0, pods: [] }; out.set(p.node, g); }
     g.total++;
@@ -56,9 +56,9 @@ export function podsByNode(snapshot) {
 // "bad" if a node is down, "warn" if anything is unhealthy or warning, else "ok".
 export function roomAlert(snapshot) {
   const s = snapshot || {};
-  if ((s.nodes || []).some(n => n && n.ready === false)) return "bad";
+  if ((s.nodes || []).some(n => n && n.ready === false && !n.shutdown)) return "bad";
   const unhealthy = (s.workloads || []).some(w => w && w.healthy === false) ||
-    (s.pods || []).some(p => p && p.healthy === false);
+    (s.pods || []).some(p => p && !p.shutdown && p.healthy === false);
   if (unhealthy || (s.events || []).length > 0) return "warn";
   return "ok";
 }

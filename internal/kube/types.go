@@ -4,6 +4,8 @@ import "time"
 
 // Node is the subset of v1.Node the dashboard shows.
 type Node struct {
+	Cordoned            bool
+	Shutdown            bool
 	Name                string
 	Ready               bool
 	ControlPlane        bool
@@ -19,6 +21,10 @@ type Node struct {
 }
 
 type Pod struct {
+	Ready     bool
+	DaemonSet string
+	Reason    string
+	Deleting  bool
 	Name      string
 	Namespace string
 	NodeName  string
