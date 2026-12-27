@@ -8,9 +8,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -145,9 +147,28 @@ func Sample(ctx context.Context, c *kube.Client, hc *http.Client, opts Options) 
 	shutdown := map[string]bool{}
 	planned := map[string]bool{}
 	for _, name := range opts.PlannedShutdowns {
-		planned[name] = true
+		if name = strings.TrimSpace(name); name != "" {
+			planned[name] = true
+		}
+	}
+	// A listed worker that has been removed from the cluster has no Node
+	// object, but it is still a machine that is switched off. Only a
+	// successful node list proves that; after a failed one, absence means
+	// nothing.
+	if raw.Nodes != nil {
+		missing := maps.Clone(planned)
+		for _, node := range raw.Nodes {
+			delete(missing, node.Name)
+		}
+		for name := range missing {
+			raw.Nodes = append(raw.Nodes, kube.Node{Name: name, Shutdown: true})
+		}
 	}
 	for i, node := range raw.Nodes {
+		if node.Shutdown {
+			shutdown[node.Name] = true
+			continue
+		}
 		if planned[node.Name] && !node.ControlPlane && node.Cordoned && !node.Ready {
 			raw.Nodes[i].Shutdown = true
 			shutdown[node.Name] = true
@@ -158,13 +179,18 @@ func Sample(ctx context.Context, c *kube.Client, hc *http.Client, opts Options) 
 			defer wg.Done()
 			cctx, cancel := context.WithTimeout(ctx, opts.PerSource)
 			defer cancel()
-			fs, err := c.NodeFilesystem(cctx, name)
+			fs, usage, err := c.NodeStats(cctx, name)
 			if err != nil {
 				g.fail("kubelet/" + name)
 				return
 			}
 			mu.Lock()
 			raw.FS[name] = fs
+			// metrics-server connects to each node's InternalIP itself and
+			// so can miss a node the API server still reaches.
+			if _, ok := raw.Usage[name]; !ok && usage != nil {
+				raw.Usage[name] = *usage
+			}
 			mu.Unlock()
 		}(node.Name)
 	}

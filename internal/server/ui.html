@@ -1399,7 +1399,7 @@ function deviceFacts(n) {
     const row = el("div");
     row.appendChild(el("dt", null, "Model"));
     const dd = el("dd", null, "unidentified device");
-    dd.title = annotateHint(n);
+    if (!n.shutdown) dd.title = annotateHint(n);
     row.appendChild(dd);
     dl.prepend(row);
   }

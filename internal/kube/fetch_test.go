@@ -129,15 +129,18 @@ func TestNodeUsage(t *testing.T) {
 	}
 }
 
-func TestNodeFilesystem(t *testing.T) {
+func TestNodeStats(t *testing.T) {
 	c := routes(t, map[string]string{"/api/v1/nodes/wk1/proxy/stats/summary": `{"node":{"nodeName":"wk1",
 	 "fs":{"availableBytes":35122483200,"capacityBytes":61628878848,"usedBytes":23342632960}}}`})
-	got, err := c.NodeFilesystem(context.Background(), "wk1")
+	got, usage, err := c.NodeStats(context.Background(), "wk1")
 	if err != nil {
-		t.Fatalf("NodeFilesystem: %v", err)
+		t.Fatalf("NodeStats: %v", err)
 	}
 	if got.CapacityBytes != 61628878848 || got.UsedBytes != 23342632960 {
 		t.Errorf("Filesystem = %+v, want capacity 61628878848 used 23342632960", got)
+	}
+	if usage != nil {
+		t.Errorf("usage = %+v, want nil when the kubelet omits cpu and memory", usage)
 	}
 }
 

@@ -266,3 +266,52 @@ func TestPlannedShutdown(t *testing.T) {
 		}
 	}
 }
+
+// metrics-server dials each node's InternalIP itself, so it can lose a node
+// the API server still reaches. The kubelet summary fills that gap.
+func TestUsageFallsBackToKubelet(t *testing.T) {
+	const summary = `{"node":{"cpu":{"usageNanoCores":462002685},"memory":{"workingSetBytes":2111500288},"fs":{"usedBytes":200,"capacityBytes":1000}}}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := `{"items":[]}`
+		switch r.URL.Path {
+		case "/api/v1/nodes":
+			body = `{"items":[{"metadata":{"name":"wk"}},{"metadata":{"name":"wk0"}},{"metadata":{"name":"bare"}}]}`
+		case "/apis/metrics.k8s.io/v1beta1/nodes":
+			body = `{"items":[{"metadata":{"name":"wk0"},"usage":{"cpu":"2","memory":"1Ki"}}]}`
+		case "/api/v1/nodes/wk/proxy/stats/summary", "/api/v1/nodes/wk0/proxy/stats/summary":
+			body = summary
+		case "/api/v1/nodes/bare/proxy/stats/summary":
+			body = `{"node":{"fs":{"usedBytes":200,"capacityBytes":1000}}}`
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	got := Sample(context.Background(), &kube.Client{Base: srv.URL, HTTP: srv.Client()}, http.DefaultClient, opts(nil))
+
+	if u := got.Usage["wk"]; u.CPUCores < 0.462 || u.CPUCores > 0.4621 || u.MemoryBytes != 2111500288 {
+		t.Errorf("wk usage = %+v, want the kubelet's numbers", u)
+	}
+	if u := got.Usage["wk0"]; u.CPUCores != 2 || u.MemoryBytes != 1024 {
+		t.Errorf("wk0 usage = %+v, want metrics-server to win when it reports", u)
+	}
+	if u, ok := got.Usage["bare"]; ok {
+		t.Errorf("bare usage = %+v, want absent rather than a fake zero", u)
+	}
+}
+
+// A listed worker removed from the cluster is still a machine that is off.
+func TestPlannedShutdownOfRemovedNode(t *testing.T) {
+	_, url := agents(t, nil)
+	o := opts(url)
+	o.PlannedShutdowns = []string{"", " wk3 ", "wk1", "wk3"}
+	got := Sample(context.Background(), cluster(t, nil), http.DefaultClient, o)
+	if len(got.Nodes) != 3 || got.Nodes[2].Name != "wk3" || !got.Nodes[2].Shutdown || got.Nodes[1].Shutdown || len(got.Degraded) != 0 {
+		t.Errorf("nodes %+v, degraded %v; want wk3 added once as shut down", got.Nodes, got.Degraded)
+	}
+
+	// If the node list itself failed, absence proves nothing.
+	got = Sample(context.Background(), cluster(t, map[string]int{"/api/v1/nodes": 500}), http.DefaultClient, o)
+	if len(got.Nodes) != 0 {
+		t.Errorf("nodes = %+v, want none when the node list is unavailable", got.Nodes)
+	}
+}

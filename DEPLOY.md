@@ -14,13 +14,13 @@ Checked against the live cluster, because it changes the manifests.
 | ghcr.io/wkn00 packages are private | Copy `ghcr-creds` from ns `gsm` **before** applying the rest, or the pods sit in `ImagePullBackOff`. |
 | History is in memory | `replicas: 1`. A restart resets the sparklines; this is intended, not a bug to fix. |
 | No cert-manager | TLS terminates at Cloudflare; the pod serves plain HTTP. |
-| `metrics-server` is running | CPU and memory come free. Disk does not — it comes from each kubelet's stats endpoint via the API server's node proxy, which is why the ClusterRole includes `nodes/proxy`. |
+| `metrics-server` is running | CPU and memory come free. If it cannot reach a node's InternalIP, that node's figures come from the kubelet stats endpoint instead. Disk does not — it comes from each kubelet's stats endpoint via the API server's node proxy, which is why the ClusterRole includes `nodes/proxy`. |
 
 ## Deploy
 
 ```bash
-docker build -t ghcr.io/wkn00/k3s-dash:0.22.0 .
-docker push ghcr.io/wkn00/k3s-dash:0.22.0
+docker build -t ghcr.io/wkn00/k3s-dash:0.22.1 .
+docker push ghcr.io/wkn00/k3s-dash:0.22.1
 
 kubectl apply -f k8s/00-namespace.yaml
 
@@ -109,8 +109,9 @@ namespace's workloads and every node's state to anyone who reaches it.
 ## Planned shutdowns
 
 The server reads `PLANNED_SHUTDOWNS` from the Deployment. The supplied
-manifest lists `wk1,wk2,wk4,wk5`. A listed worker only appears as shut down
-while cordoned and non-ready. A ready worker returns to the active view
+manifest lists `wk1,wk2,wk3,wk4,wk5`. A listed worker only appears as shut down
+while cordoned and non-ready, or while it has no Node object at all (`wk3` was
+removed from the cluster). A ready worker returns to the active view
 automatically. Remove workers from the list when retiring this arrangement.
 An empty list restores normal readiness checks for every node.
 

@@ -176,12 +176,19 @@ func (c *Client) NodeUsage(ctx context.Context) (map[string]Usage, error) {
 	return out, nil
 }
 
-// NodeFilesystem reads the kubelet's own stats through the API server's
-// node proxy — disk usage is not exposed by metrics-server. This is the
-// one call that needs the nodes/proxy RBAC verb.
-func (c *Client) NodeFilesystem(ctx context.Context, node string) (Filesystem, error) {
+// NodeStats reads the kubelet's own stats through the API server's node
+// proxy — disk usage is not exposed by metrics-server. This is the one
+// call that needs the nodes/proxy RBAC verb. The same document carries CPU
+// and memory; Usage is nil unless the kubelet reported both.
+func (c *Client) NodeStats(ctx context.Context, node string) (Filesystem, *Usage, error) {
 	var raw struct {
 		Node struct {
+			CPU struct {
+				UsageNanoCores *float64 `json:"usageNanoCores"`
+			} `json:"cpu"`
+			Memory struct {
+				WorkingSetBytes *float64 `json:"workingSetBytes"`
+			} `json:"memory"`
 			FS struct {
 				UsedBytes     float64 `json:"usedBytes"`
 				CapacityBytes float64 `json:"capacityBytes"`
@@ -189,9 +196,13 @@ func (c *Client) NodeFilesystem(ctx context.Context, node string) (Filesystem, e
 		} `json:"node"`
 	}
 	if err := c.GetJSON(ctx, "/api/v1/nodes/"+node+"/proxy/stats/summary", &raw); err != nil {
-		return Filesystem{}, err
+		return Filesystem{}, nil, err
 	}
-	return Filesystem{UsedBytes: raw.Node.FS.UsedBytes, CapacityBytes: raw.Node.FS.CapacityBytes}, nil
+	var usage *Usage
+	if cpu, mem := raw.Node.CPU.UsageNanoCores, raw.Node.Memory.WorkingSetBytes; cpu != nil && mem != nil {
+		usage = &Usage{CPUCores: *cpu / 1e9, MemoryBytes: *mem}
+	}
+	return Filesystem{UsedBytes: raw.Node.FS.UsedBytes, CapacityBytes: raw.Node.FS.CapacityBytes}, usage, nil
 }
 
 // Workloads flattens the three controller kinds into one list. Each kind
