@@ -18,9 +18,12 @@ per node:
 - every workload's ready-vs-desired replica count
 - the last hour of Warning events
 
-A fleet strip across the top gives a one-glance "is anything wrong?"
-summary, and node cards sort themselves worst-first, so whatever needs
-attention is always at the top of the page.
+The headline says in plain words whether anything is wrong, and everything
+worth watching (a hot machine, a filling disk, a cordoned node) is listed
+under it. Below that, the machines stand on a shelf with their readings on
+their own screens, followed by a two-hour chart, the room left before each
+limit, a map of every pod, and a sortable workload table. Ctrl+K searches
+devices, workloads and namespaces.
 
 ## Features
 
@@ -41,8 +44,8 @@ attention is always at the top of the page.
 - **Live history without a metrics stack.** ~2 hours of sparkline history
   per node lives in an in-memory ring buffer — reset on restart, by design.
   This is a "right now" view, not a Prometheus replacement.
-- **A 3D server room, on request.** The Devices section has a
-  Cards | 3D Room toggle. The room is modelled on a real homelab shelf:
+- **A 3D server room, on request.** The shelf has a
+  Shelf | 3D room toggle. The room is modelled on a real homelab shelf:
   laptop nodes stand on edge in a black pegboard tray with white patch
   cables looping to a switch, in a white-panelled room with a wood floor
   (non-laptops sit on the floor behind). Each device shows its live state:
@@ -50,10 +53,10 @@ attention is always at the top of the page.
   that glow with temperature, a blinking link LED, pods as orbs above it,
   and a red beacon when something is wrong. It follows the page theme:
   daylight normally, lights-out with glowing LEDs and bloom in dark mode.
-  Hover for numbers, click for the same details as the card. three.js
+  Hover for numbers, click for the same details as the shelf. three.js
   (r160) is vendored under `internal/server/static/vendor/`, embedded in the
   binary and fetched only the first time the room is opened; without WebGL
-  the toggle is disabled and the cards are unaffected. Unknown readings are
+  the toggle is disabled and the shelf is unaffected. Unknown readings are
   drawn as a dim dotted bar, never as zero.
 - **Read-only, cluster-wide, by design.** RBAC grants only `get/list/watch`;
   no write verb should ever be added.
@@ -66,7 +69,9 @@ One binary, two roles selected by CLI argument — the same image runs both:
   metrics-server, each node's kubelet stats endpoint, and every agent pod
   every 15s, assembles one snapshot, and caches it in memory. Browsers only
   ever read that cache via `/api/state` — opening ten tabs can't multiply
-  load on the API server.
+  load on the API server. The response is encoded and gzipped once per
+  sample, on the first request for it; a tab asks once per sample, gets an
+  empty 304 if nothing is new, and stops asking while it is hidden.
 - **`agent`** (DaemonSet, one pod per node) reads battery, AC state,
   temperature, load average, and device identity from read-only host mounts
   of `/sys` and `/proc` — none of which the Kubernetes API exposes. It reads

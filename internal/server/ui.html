@@ -8,643 +8,354 @@
 <script type="importmap">
 {"imports":{"three":"/static/vendor/three.module.min.js","three/addons/":"/static/vendor/"}}
 </script>
+<link rel="preload" href="/static/font/geist.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  /* Roles, not raw hex, so light/dark swap in one place.
+  @font-face {
+    font-family: Geist; src: url(/static/font/geist.woff2) format("woff2");
+    font-weight: 100 900; font-display: swap;
+  }
 
-     One neutral ramp, one accent (blue), and the fixed status palette —
-     nothing else carries colour. Metric icons used to each have their own
-     hue; at seven hues the page read as a rainbow and the status colours
-     stopped standing out, so icons are now neutral and only status is
-     coloured. Warning is still deliberately sub-3:1 as a fill on the light
-     surface, which is why every severity on this page ships a word as well
-     as a colour, and why the badge text uses the darker *-ink step.
-
-     Shape scale: panels 12px, controls 8px, badges 6px. Nothing else. */
+  /* Every colour is a light-dark() pair, so a theme is only ever a
+     color-scheme. Status colours always travel with a word. */
   :root {
-    color-scheme: light;
-    --plane:          #f4f5f7;
-    --surface-1:      #fefefe;
-    --surface-2:      #f1f2f4;
-    --surface-3:      #e8eaed;
-    --text-primary:   #111318;
-    --text-secondary: #4a505c;
-    --text-muted:     #7b818c;
-    --grid:           #eceef1;
-    --border:         #e1e4e8;
-    --border-strong:  #cfd3d9;
-    --accent:         #2563eb;
-    --accent-soft:    #8fb2f5;
-    --accent-fill:    rgba(37, 99, 235, 0.10);
-    --accent-bg:      rgba(37, 99, 235, 0.08);
-    --track:          #e6e8ec;
-    --good:           #16a34a;
-    --good-ink:       #15803d;
-    --good-bg:        rgba(22, 163, 74, 0.10);
-    --warning:        #d97706;
-    --warning-ink:    #b45309;
-    --warning-bg:     rgba(217, 119, 6, 0.11);
-    --critical:       #dc2626;
-    --critical-ink:   #b91c1c;
-    --critical-bg:    rgba(220, 38, 38, 0.09);
-    --shadow:         0 1px 2px rgba(17, 19, 24, 0.04);
-    --shadow-lg:      0 12px 40px rgba(17, 19, 24, 0.14), 0 2px 6px rgba(17, 19, 24, 0.06);
-    --header-bg:      rgba(244, 245, 247, 0.82);
-    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+    --bg: light-dark(#f6f6f5, #0e0e0f);
+    --panel: light-dark(#ffffff, #171718);
+    --sunk: light-dark(#efefed, #232325);
+    --ink: light-dark(#161617, #f0f0ef);
+    --ink2: light-dark(#5c5c60, #a3a3a7);
+    --line: light-dark(#e2e2df, #2a2a2d);
+    --line2: light-dark(#c4c4c0, #47474b);
+    --focus: light-dark(#1d6fd0, #6bb0f5);
+    --s0: light-dark(#257de0, #338ced); --s1: light-dark(#f47230, #e76624);
+    --s2: light-dark(#00a383, #00a888); --s3: light-dark(#d99500, #d28e05);
+    --s4: light-dark(#e2629a, #e24d8b); --s5: light-dark(#008a17, #0aac23);
+    --s6: light-dark(#6a4ce2, #9887ef);
+    --good: light-dark(#0a9420, #2cc244);
+    --warn: light-dark(#e0a100, #fbb315); --warn-ink: light-dark(#805600, #ffc94d);
+    --crit: light-dark(#d43032, #f0605f); --crit-ink: light-dark(#b52223, #ff8b87);
+    --wall1: light-dark(#efece6, #201f1f); --wall2: light-dark(#dcd7cd, #131314);
+    --groove: light-dark(#cbc5b944, #00000055);
+    --top: light-dark(#cf9f67, #6a4c31); --edge1: light-dark(#7a532d, #3d2b1b); --edge2: light-dark(#5e3f21, #271b11);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
-  @media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"])) {
-      color-scheme: dark;
-      --plane:          #0b0c0e;
-      --surface-1:      #131519;
-      --surface-2:      #1b1e23;
-      --surface-3:      #252930;
-      --text-primary:   #eceef1;
-      --text-secondary: #a9aeb8;
-      --text-muted:     #737984;
-      --grid:           #1f2227;
-      --border:         #24282e;
-      --border-strong:  #343941;
-      --accent:         #5b93f5;
-      --accent-soft:    #3a68c4;
-      --accent-fill:    rgba(91, 147, 245, 0.14);
-      --accent-bg:      rgba(91, 147, 245, 0.12);
-      --track:          #262a31;
-      --good-ink:       #4ade80;
-      --good-bg:        rgba(34, 197, 94, 0.13);
-      --warning-ink:    #fbbf24;
-      --warning-bg:     rgba(245, 158, 11, 0.14);
-      --critical-ink:   #f87171;
-      --critical-bg:    rgba(239, 68, 68, 0.14);
-      --shadow:         0 1px 2px rgba(0, 0, 0, 0.4);
-      --shadow-lg:      0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
-      --header-bg:      rgba(11, 12, 14, 0.8);
-    }
-  }
-  :root[data-theme="dark"] {
-    color-scheme: dark;
-    --plane:          #0b0c0e;
-    --surface-1:      #131519;
-    --surface-2:      #1b1e23;
-    --surface-3:      #252930;
-    --text-primary:   #eceef1;
-    --text-secondary: #a9aeb8;
-    --text-muted:     #737984;
-    --grid:           #1f2227;
-    --border:         #24282e;
-    --border-strong:  #343941;
-    --accent:         #5b93f5;
-    --accent-soft:    #3a68c4;
-    --accent-fill:    rgba(91, 147, 245, 0.14);
-    --accent-bg:      rgba(91, 147, 245, 0.12);
-    --track:          #262a31;
-    --good-ink:       #4ade80;
-    --good-bg:        rgba(34, 197, 94, 0.13);
-    --warning-ink:    #fbbf24;
-    --warning-bg:     rgba(245, 158, 11, 0.14);
-    --critical-ink:   #f87171;
-    --critical-bg:    rgba(239, 68, 68, 0.14);
-    --shadow:         0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-lg:      0 16px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
-    --header-bg:      rgba(11, 12, 14, 0.8);
-  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
 
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--plane);
-    color: var(--text-primary);
-    font: 14px/1.5 var(--sans);
-    font-variant-numeric: tabular-nums;
-    -webkit-font-smoothing: antialiased;
-  }
-  .mono { font-family: var(--mono); font-size: 0.92em; }
-  .muted { color: var(--text-secondary); font-size: 12px; }
+  *, *::before, *::after { box-sizing: border-box; }
+  * { min-width: 0; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Geist, system-ui, sans-serif; overflow-x: clip; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
+  button:disabled { cursor: not-allowed; opacity: .45; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  h1, h2, h3, p, ul, dl { margin: 0; }
+  ul { padding: 0; list-style: none; }
+  h1 { font-size: clamp(25px, 2.7vw, 36px); line-height: 1.1; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
+  h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  h3 { font-size: 15px; font-weight: 600; }
+  .quiet { color: var(--ink2); }
+  .num { font-variant-numeric: tabular-nums; }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* ---------- Header ---------- */
-  header {
-    position: sticky; top: 0; z-index: 20;
-    background: var(--header-bg); border-bottom: 1px solid var(--border);
-    -webkit-backdrop-filter: saturate(160%) blur(12px); backdrop-filter: saturate(160%) blur(12px);
-  }
-  .header-inner {
-    max-width: 1600px; margin: 0 auto; padding: 10px 28px;
-    display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; min-height: 60px;
-  }
-  .brand { display: flex; align-items: center; gap: 11px; }
-  .brand .logo {
-    width: 32px; height: 32px; border-radius: 8px; flex: none;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--text-primary); color: var(--plane);
-  }
-  .brand h1 { font-size: 15px; margin: 0; letter-spacing: -0.01em; font-weight: 650; line-height: 1.2; }
-  .brand .tagline { font-size: 12px; color: var(--text-muted); line-height: 1.3; }
-  .grow { flex: 1 1 auto; }
+  .app { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100vh; }
+  nav { position: sticky; top: 0; height: 100vh; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); }
+  .brand { display: flex; gap: 10px; align-items: center; font-weight: 600; padding: 0 10px 18px; }
+  nav a { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 7px; color: var(--ink2); text-decoration: none; }
+  nav a:hover { background: var(--sunk); }
+  nav a[aria-current] { background: var(--sunk); color: var(--ink); font-weight: 500; }
+  nav a span { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .foot { margin-top: auto; padding: 10px; font-size: 13px; color: var(--ink2); }
+  .live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-right: 8px; }
+  .live.stale::before { background: var(--warn); }
 
-  /* Live sample indicator: a pulsing dot reads as "this is moving" at a
-     glance — a plain timestamp doesn't communicate liveness on its own. */
-  .live {
-    display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary);
-    padding: 0 2px 0 14px; margin-left: 4px; border-left: 1px solid var(--border); height: 28px;
-  }
-  .live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; position: relative; }
-  .live .dot::after {
-    content: ""; position: absolute; inset: -3px; border-radius: 50%;
-    background: var(--good); opacity: 0;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .live:not(.stale) .dot::after { animation: live-ping 2s cubic-bezier(0, 0, .2, 1) infinite; }
-  }
-  .live.stale .dot, .live.stale .dot::after { background: var(--critical); }
-  @keyframes live-ping { 0% { transform: scale(.6); opacity: .45; } 80%, 100% { transform: scale(1.6); opacity: 0; } }
+  main { padding: 22px clamp(16px, 2.4vw, 36px) 60px; max-width: 1560px; width: 100%; margin: auto; }
+  .top { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .top > div:first-child { flex: 1 1 340px; }
+  .top .seg { height: 40px; }
+  .top p { margin-top: 7px; color: var(--ink2); }
+  .btn { display: inline-flex; gap: 24px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; height: 40px; padding: 0 12px; color: var(--ink2); white-space: nowrap; }
+  .btn:hover { border-color: var(--line2); color: var(--ink); }
+  kbd { font: 12px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  .seg { display: inline-flex; background: var(--sunk); border-radius: 9px; padding: 3px; }
+  .seg button { padding: 5px 12px; border-radius: 6px; color: var(--ink2); font-size: 14px; white-space: nowrap; }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px #0002; }
 
-  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
-  .toggle {
-    display: inline-flex; border: 1px solid var(--border); border-radius: 8px;
-    background: var(--surface-2); padding: 2px; gap: 2px;
-  }
-  .toggle button {
-    font: inherit; font-size: 12px; font-weight: 500; color: var(--text-muted); cursor: pointer;
-    background: none; border: 0; border-radius: 6px; padding: 3px 10px; line-height: 20px;
-    transition: color .15s ease, background-color .15s ease;
-  }
-  .toggle button:hover { color: var(--text-primary); }
-  .toggle button[aria-pressed="true"] {
-    background: var(--surface-1); color: var(--text-primary);
-    box-shadow: 0 0 0 1px var(--border), var(--shadow);
-  }
-  .toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .banner { margin-top: 16px; padding: 11px 14px; border-radius: 9px; border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
+  .issues { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .issues:empty { display: none; }
+  .issue { display: flex; gap: 9px; align-items: center; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; }
+  .issue:hover { border-color: var(--line2); }
+  .issue::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--warn); }
+  .issue.critical::before { background: var(--crit); }
 
-  /* ---------- Layout ---------- */
-  main {
-    padding: 24px 28px 48px; display: grid; gap: 32px;
-    transition: opacity .2s ease; max-width: 1600px; margin: 0 auto;
+  /* ---------- the shelf ----------
+     Each label paints the board it stands on, edge to edge, and the shelf
+     clips it. A second row of devices therefore gets its own board with no
+     layout maths. */
+  .stage { position: relative; margin-top: 18px; }
+  .views { position: absolute; z-index: 4; right: 12px; top: 12px; }
+  .shelf {
+    container-type: inline-size; overflow: hidden; isolation: isolate; border-radius: 14px; min-height: 260px; padding-top: 62px;
+    background: repeating-linear-gradient(90deg, transparent 0 118px, var(--groove) 118px 121px), linear-gradient(var(--wall1), var(--wall2));
   }
-  /* Refetch failure holds the previous render rather than flashing a
-     skeleton — no layout jump, and the numbers stay readable. */
-  main.stale { opacity: .55; }
-  section { min-width: 0; }
-  .section-head { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
-  .section-head h2 { font-size: 14px; font-weight: 650; margin: 0; letter-spacing: -0.005em; }
-  .count {
-    font-size: 11.5px; font-weight: 600; color: var(--text-secondary);
-    background: var(--surface-3); border-radius: 6px; padding: 0 7px; line-height: 20px;
-  }
-  .count:empty { display: none; }
-  .section-head .hint { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+  .row { display: grid; grid-template-columns: repeat(var(--wide), minmax(0, 1fr)); gap: 30px clamp(10px, 1.4cqi, 26px); align-items: end; padding: 0 clamp(14px, 2.4cqi, 36px); }
+  .dev { display: block; width: 100%; max-width: 340px; justify-self: center; text-align: center; }
+  .fig { container-type: inline-size; position: relative; display: flex; flex-direction: column; align-items: center; transition: transform .2s; }
+  .dev:hover .fig { transform: translateY(-4px); }
+  .label { position: relative; display: block; height: 84px; padding-top: 19px; color: #fff; font-size: 13px; line-height: 1.38; }
+  .label::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw; background: linear-gradient(var(--top) 0 11px, var(--edge1) 11px 13px, var(--edge2)); }
+  .label > * { display: block; }
+  .label b { font-size: 14px; font-weight: 600; }
+  .label .state { color: #ffd98a; }
+  .label .state.critical { color: #ffb4ae; }
+  .label .soft { color: #ffffffd0; }
 
-  .panel {
-    background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: 12px; box-shadow: var(--shadow); overflow: hidden;
-  }
+  .lid { width: 90%; aspect-ratio: 1.5; background: linear-gradient(#2c2c2e, #19191a); border-radius: 4cqi 4cqi 3px 3px; padding: 3.4% 3.4% 5%; box-shadow: inset 0 1px 0 #fff3, inset 0 0 0 1px #000; }
+  .scr { position: relative; overflow: hidden; height: 100%; border-radius: 2px; background: radial-gradient(120% 120% at 20% 0, #1d2c3d, #0b1118); color: #f2f6fa; padding: 5% 6%; display: flex; flex-direction: column; justify-content: space-between; text-align: left; box-shadow: 0 0 34px light-dark(#0000, #4f8fd340); }
+  .scr.dead { background: #0a0a0b; color: #ffb4ae; align-items: center; justify-content: center; font-size: 13px; }
+  .big { font-size: clamp(23px, 17cqi, 50px); font-weight: 600; letter-spacing: -.04em; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .big small { font-size: clamp(11px, 5cqi, 14px); font-weight: 400; letter-spacing: 0; margin-left: 5px; opacity: .75; }
+  .fig svg.spark { display: block; width: 100%; height: 32%; }
+  .deck { width: 100%; height: clamp(14px, 11cqi, 36px); background: linear-gradient(#111, #303032 12%, #242425 80%); clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); position: relative; }
+  .deck::before { content: ""; position: absolute; left: 11%; right: 11%; top: 12%; height: 52%; background: repeating-linear-gradient(90deg, #0c0c0d 0 4.9%, #2c2c2e 4.9% 5.4%); }
+  .deck::after { content: ""; position: absolute; left: 49%; top: 30%; width: 4px; height: 4px; border-radius: 50%; background: #e32a2a; }
+  .lip { width: 100%; height: clamp(4px, 2.6cqi, 9px); background: linear-gradient(#3a3a3c, #151516); border-radius: 0 0 6px 6px; }
 
-  .banner {
-    display: none; align-items: flex-start; gap: 10px;
-    padding: 10px 14px; border-radius: 12px; font-size: 13px;
-    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
-    background: var(--warning-bg); color: var(--text-primary);
-  }
-  .banner.on { display: flex; }
-  .banner svg { color: var(--warning-ink); flex: none; margin-top: 1px; }
+  .wall { width: 100%; margin-bottom: 14px; color: var(--ink); text-align: left; }
+  .wall svg.spark { height: 34px; margin-top: 8px; }
+  .box { width: 100%; aspect-ratio: 4.6; min-height: 30px; border-radius: 5px; background: linear-gradient(#38383a, #1c1c1d 14%, #121213); box-shadow: inset 0 1px 0 #fff4, inset 0 0 0 1px #000; display: flex; align-items: center; gap: 6%; padding: 0 6%; }
+  .box em { font: 700 11px Geist, sans-serif; color: #c9c9cb; }
+  .box i { height: 7px; width: 11px; border-radius: 1px; background: #000; box-shadow: inset 0 0 0 1px #58585b; }
+  .box u { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: #f7fff7; box-shadow: 0 0 8px 2px #8dfc9d; }
+  .box.dead u { background: #5b2020; box-shadow: none; }
+  .feet { width: 86%; height: 4px; background: #0b0b0b; border-radius: 0 0 3px 3px; }
+  .slab { width: min(42%, 80px); aspect-ratio: .66; border-radius: 5px; background: linear-gradient(100deg, #3b3b3d, #222224 22%, #1a1a1b 70%, #101011); box-shadow: inset 1px 1px 0 #fff3, inset -5px 0 0 #0c0c0d; }
+  @container (max-width: 960px) { .row { grid-template-columns: repeat(var(--mid), minmax(0, 1fr)); } }
+  @container (max-width: 560px) { .row { grid-template-columns: repeat(var(--small), minmax(0, 1fr)); } .label { font-size: 12px; } }
 
-  /* ---------- Severity, badges, meters ---------- */
-  /* Severity is carried by a word plus the colour, never the colour alone,
-     and never by recolouring the value itself. */
-  .sev {
-    font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 6px;
-    border-radius: 6px; white-space: nowrap;
-  }
-  .sev.warning  { color: var(--warning-ink);  background: var(--warning-bg); }
-  .sev.critical { color: var(--critical-ink); background: var(--critical-bg); }
-
-  /* Status pills: a tinted chip with a leading dot. The dot is the one
-     place a status dot appears — it marks real state, not decoration. */
-  .pill {
-    display: inline-flex; align-items: center; gap: 6px; flex: none;
-    font-size: 11.5px; font-weight: 600; line-height: 20px; padding: 0 8px;
-    border-radius: 6px; white-space: nowrap;
-  }
-  .pill.good, .pill.critical, .pill.warning { padding-left: 7px; }
-  .pill.good::before, .pill.critical::before, .pill.warning::before {
-    content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
-  }
-  .pill.good     { color: var(--good-ink);     background: var(--good-bg); }
-  .pill.warning  { color: var(--warning-ink);  background: var(--warning-bg); }
-  .pill.critical { color: var(--critical-ink); background: var(--critical-bg); }
-  .pill.plain    { color: var(--text-secondary); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
-
-  .meter { height: 6px; width: 100%; border-radius: 3px; background: var(--track); overflow: hidden; }
-  .meter > i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-  .meter > i.warning { background: var(--warning); }
-  .meter > i.critical { background: var(--critical); }
-
-  /* Neutral icon chip. Colour here would have to mean something, and the
-     only things on this page that mean something are status. */
-  .badge {
-    width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center;
-    justify-content: center; flex: none; background: var(--surface-2); color: var(--text-secondary);
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-
-  /* ---------- Overview strip ---------- */
-  /* One panel, one cell per fleet metric, hairlines between cells. The
-     negative right/bottom margin hides the outer edge of the last column
-     and row, so the grid can wrap to any width without a dangling border
-     or an orphaned card on its own row. */
-  .kpis {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    margin: 0 -1px -1px 0;
-  }
-  .kpi {
-    padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
-    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
-    position: relative;
-  }
-  .kpi.sev-warning::before, .kpi.sev-critical::before {
-    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
-  }
-  .kpi.sev-warning::before { background: var(--warning); }
-  .kpi.sev-critical::before { background: var(--critical); }
-  .kpi-top { display: flex; align-items: center; gap: 7px; color: var(--text-muted); }
-  .kpi-top svg { flex: none; }
-  .kpi-label { font-size: 12.5px; color: var(--text-secondary); font-weight: 500; }
-  .kpi-readout { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; min-height: 34px; }
-  .kpi-value { font-size: 24px; font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; }
-  .kpi-value .of { color: var(--text-muted); font-weight: 500; font-size: 0.7em; letter-spacing: 0; }
-  .kpi-note { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; min-height: 18px; }
-  .kpi-viz { height: 24px; display: flex; align-items: center; }
-  .kpi-viz svg { max-width: 100%; }
-
-  /* ---------- Device cards ---------- */
-  .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); }
-  .card {
-    background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: 12px; padding: 16px 18px 14px; box-shadow: var(--shadow);
-    display: flex; flex-direction: column; min-width: 0;
-    transition: border-color .15s ease, box-shadow .15s ease;
-  }
-  /* The worst metric on the card tints its edge and draws a 2px rule at
-     the top, so trouble is visible from across the room before anyone
-     reads a number. */
-  .card.sev-warning  { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); box-shadow: inset 0 2px 0 var(--warning), var(--shadow); }
-  .card.sev-critical { border-color: color-mix(in srgb, var(--critical) 45%, var(--border)); box-shadow: inset 0 2px 0 var(--critical), var(--shadow); }
-
-  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .card-title { min-width: 0; }
-  .card h3 {
-    font-size: 15px; margin: 0; font-weight: 650; letter-spacing: -0.01em; line-height: 1.35;
-    display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
-  }
-  .card h3 .alias { color: var(--text-muted); font-weight: 400; font-size: 12px; font-family: var(--mono); letter-spacing: 0; }
-  .card-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-
-  /* The device line answers "which box is this?" — an icon plus the
-     words, so identity reads before any number does. */
-  .device { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); margin: 12px 0 0; min-width: 0; }
-  .device .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
-  .device .model { color: var(--text-primary); font-weight: 500; overflow-wrap: anywhere; }
-  .device .class { font-size: 12px; color: var(--text-muted); }
-  .device.unknown { color: var(--text-muted); font-style: italic; cursor: help; }
-
-  /* The spec is context rather than status, so it sits a step further
-     back, and wraps instead of widening the card when a distro ships a
-     long os-release string. */
-  .spec { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; margin-top: 10px; line-height: 1.55; }
-  .spec + .spec { margin-top: 0; }
-
-  .stats {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px;
-    margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--grid);
-  }
-  .stats .tile.wide { grid-column: 1 / -1; }
-  .stats .viz { height: 24px; display: flex; align-items: center; }
-  .viz svg { max-width: 100%; }
-
-  .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .tile .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .tile .readout { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 2px 6px; min-width: 0; }
-  .tile .value { white-space: nowrap; font-size: 13.5px; font-weight: 600; }
-  .tile .label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
-  .tile .note { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
-
-  /* Detailed density restores the full-width metric rows: one metric per
-     line, label and reading on the same baseline as the trend.
-
-     The head dissolves with display:contents so its label and value become
-     grid items of the row alongside the trend, and `order` puts them back
-     in reading order — label, trend, reading, severity. Rebuilding the DOM
-     instead would mean the toggle could not take effect until the next
-     poll, which is a poor trade for a viewing preference. */
-  .detailed .stats { grid-template-columns: 1fr; gap: 10px; }
-  .detailed .stats .tile,
-  .detailed .stats .tile.wide {
-    display: grid; grid-column: 1 / -1;
-    grid-template-columns: 64px 1fr auto;
-    gap: 4px 12px; align-items: center;
-  }
-  .detailed .stats .head { display: contents; }
-  .detailed .stats .label   { order: 1; }
-  .detailed .stats .viz     { order: 2; height: 26px; }
-  .detailed .stats .readout { order: 3; }
-  .detailed .stats .note    { order: 4; grid-column: 2 / -1; }
-  .detailed .cards { grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); }
-
-  /* The whole card is the click target for its pop-out modal, so it needs
-     its own hover/focus affordance rather than a small button's. */
-  .card.clickable { cursor: pointer; }
-  .card.clickable:hover { border-color: var(--border-strong); }
-  .card.clickable.sev-warning:hover  { border-color: var(--warning); }
-  .card.clickable.sev-critical:hover { border-color: var(--critical); }
-  .card.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  /* ---------- Tables (namespaces, workloads) ---------- */
-  .split { display: grid; gap: 32px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
-  @media (max-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr); } }
-
-  table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
-  table.data th {
-    text-align: left; font-weight: 500; font-size: 12px; color: var(--text-muted);
-    padding: 9px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-  }
-  table.data td { padding: 10px 16px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
-  table.data tr:last-child td { border-bottom: 0; }
-  table.data .num { text-align: right; white-space: nowrap; }
-  table.data .end { text-align: right; width: 1%; white-space: nowrap; }
-  table.data .name { font-weight: 500; overflow-wrap: anywhere; }
-  table.data .sub { color: var(--text-secondary); }
-  table.data .dim { color: var(--text-muted); }
-  table.data td.empty { color: var(--text-muted); text-align: center; padding: 22px 16px; }
-  /* Namespace rows drill into their own modal. The name is a real button
-     (keyboard + screen reader), the row is the larger mouse target. */
-  table.data tr.drill { cursor: pointer; }
-  table.data tr.drill:hover td { background: var(--surface-2); }
-  .row-link {
-    font: inherit; font-weight: 500; color: inherit; background: none; border: 0; padding: 0;
-    cursor: pointer; text-align: left; border-radius: 4px;
-  }
-  .row-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .chev { color: var(--text-muted); display: inline-flex; vertical-align: middle; margin-left: 6px; }
-  @media (max-width: 640px) {
-    table.data .hide-sm { display: none; }
-    table.data th, table.data td { padding-left: 12px; padding-right: 12px; }
-  }
-
-  /* ---------- Warnings ---------- */
-  ul.events { list-style: none; margin: 0; padding: 0; }
-  .alert { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--grid); }
-  .alert:last-child { border-bottom: 0; }
-  .alert-icon {
-    flex: none; width: 28px; height: 28px; border-radius: 8px;
-    background: var(--warning-bg); color: var(--warning-ink); display: flex; align-items: center; justify-content: center;
-  }
-  .alert-body { min-width: 0; flex: 1; }
-  .alert-head { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
-  .alert-head strong { font-weight: 600; font-size: 13.5px; }
-  .alert-head .obj { color: var(--text-secondary); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
-  .alert-head .when { margin-left: auto; color: var(--text-muted); font-size: 12px; white-space: nowrap; }
-  .alert .msg { color: var(--text-secondary); font-size: 12.5px; margin-top: 3px; overflow-wrap: anywhere; }
-  .empty { color: var(--text-muted); font-size: 13px; padding: 18px 16px; text-align: center; }
-  .empty.ok { display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .empty.ok svg { color: var(--good); }
-
-  /* ---------- Modals ---------- */
-  /* A native <dialog>, so Escape-to-close, the backdrop and focus
-     trapping all come for free instead of being hand-rolled. */
-  .device-modal {
-    border: 1px solid var(--border); border-radius: 12px; padding: 0;
-    background: var(--surface-1); color: var(--text-primary); box-shadow: var(--shadow-lg);
-    width: min(640px, calc(100vw - 32px)); max-height: 84vh;
-  }
-  .device-modal::backdrop { background: rgba(8, 9, 11, 0.45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
-  @media (prefers-reduced-motion: no-preference) {
-    .device-modal[open] { animation: modal-in .16s cubic-bezier(.16, 1, .3, 1); }
-  }
-  @keyframes modal-in { from { opacity: 0; transform: translateY(6px) scale(.99); } }
-  .modal-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 14px 18px; border-bottom: 1px solid var(--border);
-  }
-  .modal-head h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-  .modal-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
-  .modal-sub:empty { display: none; }
-  .modal-close {
-    flex: none; border: 0; background: none; color: var(--text-muted);
-    width: 30px; height: 30px; border-radius: 8px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .modal-close:hover { background: var(--surface-2); color: var(--text-primary); }
-  .modal-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .modal-body { padding: 4px 18px 18px; overflow-y: auto; max-height: calc(84vh - 62px); }
-  .modal-body h4 {
-    font-size: 12px; color: var(--text-secondary); margin: 18px 0 6px; font-weight: 600;
-    display: flex; align-items: center; gap: 6px;
-  }
-  .drill-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-  .drill-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 8px 12px; border-bottom: 1px solid var(--grid); font-size: 13px;
-  }
-  .drill-row:last-child { border-bottom: none; }
-  .drill-row .main { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .drill-row .name { overflow-wrap: anywhere; font-weight: 500; }
-  .drill-row .meta { font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
-  .drill-row .meter { width: 220px; max-width: 100%; margin-top: 5px; }
-  .modal-body .empty { border: 1px dashed var(--border); border-radius: 8px; padding: 12px; }
-
-  /* Key/value spec sheet for the device modal: two columns of short
-     facts, so the platform strings that used to crowd the card have
-     somewhere to live. */
-  .facts {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 0;
-  }
-  /* Dividers are drawn as outset shadows so the ones past the last row
-     and column fall outside the box and get clipped — no dangling rules
-     whatever the column count works out to. */
-  .facts > div {
-    display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px;
-    box-shadow: 1px 0 0 var(--grid), 0 1px 0 var(--grid); font-size: 12.5px; min-width: 0;
-  }
-  .facts dt { color: var(--text-muted); flex: none; }
-  .facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
-
-  .site-footer {
-    max-width: 1600px; margin: 0 auto; padding: 18px 28px 28px;
-    font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between; gap: 12px;
-    border-top: 1px solid var(--border);
-  }
-
-  @media (max-width: 640px) {
-    .header-inner { padding: 10px 16px; }
-    main { padding: 18px 16px 40px; gap: 26px; }
-    .site-footer { padding: 16px; }
-    .live { border-left: 0; padding-left: 0; margin-left: 0; }
-    .cards { grid-template-columns: minmax(0, 1fr); }
-    .detailed .cards { grid-template-columns: minmax(0, 1fr); }
-    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-
-  /* ---------- 3D room ---------- */
-  .room3d {
-    position: relative; height: clamp(420px, 72vh, 780px); overflow: hidden;
-    border: 1px solid var(--border); border-radius: 12px; background: #0b1622;
-  }
-  .room3d[hidden], .cards[hidden] { display: none; }
-  .room3d-msg {
-    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
-    padding: 24px; color: #9fb3c8; font-size: 13px; pointer-events: none;
-  }
+  .room3d { position: relative; height: clamp(420px, 72vh, 780px); overflow: hidden; border-radius: 14px; background: #0b1622; }
+  .room3d-msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #9fb3c8; font-size: 14px; pointer-events: none; }
   .room3d-msg:empty { display: none; }
-  .section-head .toggle { margin-left: 12px; }
-  .toggle button:disabled { opacity: .45; cursor: not-allowed; }
 
-  .overview {
-    display:flex; flex-wrap:wrap; align-items:center; gap:20px 36px; padding:24px 28px;
-    background:radial-gradient(ellipse at top right,#214773,transparent 65%),#10213b;
-    color:#f7fbff; border-radius:14px 14px 0 0;
+  /* ---------- panels ---------- */
+  .grid { display: grid; gap: 16px; margin-top: 16px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  section { scroll-margin-top: 16px; }
+  .wide { grid-column: 1 / -1; }
+  .bar-head { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 12px; }
+  .bar-head h2 { margin-right: auto; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px -8px; font-size: 14px; color: var(--ink2); }
+  .key button { padding: 3px 8px; border-radius: 6px; }
+  .key button:hover, .key button[aria-pressed="true"] { background: var(--sunk); color: var(--ink); }
+  .key i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 7px; vertical-align: middle; }
+  .ramp { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink2); }
+  .ramp i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  #activity { display: flex; flex-direction: column; }
+  #chart { position: relative; flex: 1 0 330px; touch-action: pan-y; }
+  #chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #chart text { fill: var(--ink2); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #chart .line { transition: opacity .15s; }
+  #tip { position: fixed; z-index: 20; left: 0; top: 0; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 7px; padding: 7px 10px; font-size: 13px; line-height: 1.5; max-width: 290px; overflow-wrap: anywhere; }
+  #tip div { display: flex; justify-content: space-between; gap: 18px; }
+
+  .cap { padding: 12px 0; border-top: 1px solid var(--line); }
+  .cap:first-child { border: 0; padding-top: 0; }
+  .cap > div:first-child { display: flex; justify-content: space-between; align-items: baseline; }
+  .cap b { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+  .meter { height: 7px; border-radius: 4px; background: var(--sunk); position: relative; margin: 6px 0 5px; }
+  .meter i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
+  .meter i.warning { background: var(--warn); }
+  .meter i.critical { background: var(--crit); }
+  .meter u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink2); }
+  .cap small { font-size: 13px; color: var(--ink2); }
+  .cap svg.spark { display: block; width: 100%; height: 26px; margin: 2px 0; }
+
+  .map { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 26px 30px; }
+  .map h3 { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .map h3 span { font-weight: 400; color: var(--ink2); }
+  .ns { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: start; font-size: 13px; line-height: 18px; color: var(--ink2); padding: 3px 0; }
+  .ns > button:hover { color: var(--ink); text-decoration: underline; }
+  .pods { display: flex; flex-wrap: wrap; gap: 3px; }
+  .pod { width: 18px; height: 18px; border-radius: 4px; background: var(--c); }
+  .pod:hover { outline: 2px solid var(--ink); }
+  .pod.off { background: none; box-shadow: inset 0 0 0 1.5px var(--line2); }
+  .pod.bad { background: var(--crit); color: #fff; font: 700 12px/18px Geist, sans-serif; text-align: center; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { font-weight: 400; font-size: 13px; color: var(--ink2); text-align: left; border-bottom: 1px solid var(--line); padding: 0 10px 8px 0; }
+  th button:hover, th[aria-sort] button { color: var(--ink); }
+  th[aria-sort="ascending"] button::after { content: " ↑"; }
+  th[aria-sort="descending"] button::after { content: " ↓"; }
+  td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border: 0; }
+  tbody tr[data-row] { cursor: pointer; }
+  tbody tr[data-row]:hover { background: var(--sunk); }
+  td:first-child, th:first-child { padding-left: 8px; }
+  td button { font-weight: 500; overflow-wrap: anywhere; }
+  .pips { display: inline-flex; gap: 3px; margin-right: 9px; }
+  .pips i { width: 9px; height: 9px; border-radius: 50%; background: var(--good); }
+  .pips i.x { background: none; box-shadow: inset 0 0 0 2px var(--crit); }
+  .pips i.off { background: none; box-shadow: inset 0 0 0 2px var(--line2); }
+  .bars { display: flex; gap: 10px; align-items: center; }
+  .bars i { height: 7px; border-radius: 0 4px 4px 0; background: var(--line2); }
+  .sev { font-size: 13px; font-weight: 500; }
+  .sev.warning { color: var(--warn-ink); }
+  .sev.critical { color: var(--crit-ink); }
+  #filter { height: 36px; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 0 11px; width: 210px; }
+  #more { margin-top: 12px; }
+
+  .items li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .items li:last-child { border: 0; }
+  .items div { overflow-wrap: anywhere; }
+  .items small { display: block; font-size: 13px; color: var(--ink2); }
+  .items li > span { flex: none; color: var(--ink2); }
+  .items button:hover { text-decoration: underline; }
+
+  dialog { border: 0; color: var(--ink); background: var(--panel); padding: 0; }
+  dialog::backdrop { background: #0006; }
+  #drawer { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(480px, 100vw); max-width: none; box-shadow: -10px 0 50px #0004; }
+  #drawer-body { padding: 24px; min-height: 100%; }
+  #drawer h2 { font-size: 25px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  #drawer h3 { margin: 22px 0 6px; }
+  .title { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+  .close { flex: none; width: 36px; height: 36px; border-radius: 8px; background: var(--sunk); text-align: center; font-size: 18px; }
+  .facts { display: grid; grid-template-columns: 116px 1fr; margin-top: 14px; }
+  .facts dt, .facts dd { padding: 7px 0; border-bottom: 1px solid var(--line); margin: 0; overflow-wrap: anywhere; }
+  .facts dt { color: var(--ink2); }
+  .trend { display: grid; grid-template-columns: 116px 1fr 52px; gap: 0; align-items: center; padding: 5px 0; font-size: 14px; }
+  .trend svg.spark { width: 100%; height: 34px; }
+  .trend b { text-align: right; font-weight: 500; }
+  code { display: block; font: 12px/1.6 var(--mono); background: var(--sunk); border-radius: 8px; padding: 10px 12px; margin-top: 6px; overflow-wrap: anywhere; }
+
+  #palette { width: min(600px, 92vw); margin-top: 12vh; border-radius: 14px; box-shadow: 0 20px 80px #0006; overflow: hidden; }
+  #query { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 17px 20px; font-size: 18px; outline: 0; }
+  #hits { max-height: 380px; overflow: auto; padding: 8px; }
+  #hits button { display: flex; justify-content: space-between; gap: 14px; width: 100%; padding: 10px 12px; border-radius: 8px; }
+  #hits button:hover, #hits button[aria-selected="true"] { background: var(--sunk); }
+  #hits p { padding: 12px; }
+
+  @media (max-width: 1080px) {
+    .app { display: block; }
+    nav { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; border: 0; padding: 12px 16px 0; scrollbar-width: none; }
+    .brand { padding: 0 10px 0 0; flex: none; }
+    nav a { gap: 7px; flex: none; }
+    .foot { margin: 0 0 0 auto; padding: 0 0 0 10px; flex: none; }
+    .foot .by { display: none; }
+    .grid { grid-template-columns: minmax(0, 1fr); }
   }
-  .overview h2 { margin:0 0 6px; font:600 11px var(--mono); letter-spacing:.13em; text-transform:uppercase; color:#adc6e3 }
-  #agents { font-size:clamp(21px,2vw,30px); font-weight:650; letter-spacing:-.035em }
-  .overview + .panel {border-radius:0 0 14px 14px}
-  #readiness {font-size:14px; color:#c6d8f0; margin-top:6px}
-  #readiness.issue {color:#ffb3ad}
-  #topology {display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-  .port {background:#ffffff0c;color:#c5d4e6; border:1px solid #ffffff29; border-radius:8px;
-    cursor:pointer; padding:10px; font:600 13px var(--mono);min-width:56px}
-  .port:before {content:"";display:block;height:5px;border-radius:2px;background:#8495ae;margin-bottom:9px}
-  .port.online:before {background:#52e3bb;box-shadow:0 0 12px #52e3bb70}
-  .port.down:before {background:#ff8178}
-  .port:hover,.port:focus-visible {background:#ffffff21}
-  .kpis {grid-template-columns:repeat(6,minmax(0,1fr))}
-  .cards,.detailed .cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr))}
-  .cards.pair {grid-template-columns:repeat(2,minmax(0,1fr))}
-  @media(max-width:860px){.cards.pair {grid-template-columns:minmax(0,1fr)}}
-  .section-head h2 {font-size:17px;letter-spacing:-.02em}
-  .card h3 {font-size:20px}
-  .parked {grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-    padding:14px 18px;border-radius:12px;border:1px dashed var(--border-strong);color:var(--text-secondary);font-size:13px}
-  .parked button {cursor:pointer;background:var(--surface-1);border:1px solid var(--border);border-radius:7px;
-    color:inherit;font:500 13px var(--mono);padding:6px 12px}
-  .parked button:hover {border-color:var(--accent)}
-  @media(max-width:1050px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-  @media(max-width:780px){
-    #topology {margin-left:0}
-    .overview {padding:18px}
-    .port {min-width:36px;padding:7px}
-    .section-head {flex-wrap:wrap}
-    #devices-hint {display:none}
-    .section-head .toggle {margin-left:auto}
+  @media (max-width: 680px) {
+    nav a { display: none; }
+    .hide { display: none; }
+    #filter { width: 100%; }
+    #find { flex: 1; }
+    .panel { padding: 16px; }
+    #chart { flex-basis: 270px; }
+    #find kbd, .pips { display: none; }
   }
-  @media(max-width:580px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="header-inner">
-    <div class="brand">
-      <span class="logo" id="logo"></span>
-      <div>
-        <h1>K3s cluster</h1>
-        <div class="tagline">Homelab fleet monitor</div>
-      </div>
-    </div>
-    <div class="live" id="live" role="status"><i class="dot"></i><span id="stamp">Connecting…</span></div>
-    <span class="grow"></span>
-    <div class="controls">
-      <div class="toggle" role="group" aria-label="Theme">
+<div class="app">
+<nav aria-label="Sections">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 18 12 7l6 11Z"/><g fill="var(--bg)"><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><circle cx="12" cy="7" r="2.6"/></g></svg>
+    K3s cluster
+  </div>
+  <a href="#overview" aria-current="true">Overview</a>
+  <a href="#activity">Activity</a>
+  <a href="#pods">Pods <span id="n-pods"></span></a>
+  <a href="#workloads">Workloads <span id="n-workloads"></span></a>
+  <a href="#warnings">Warnings <span id="n-warnings"></span></a>
+  <div class="foot"><div class="live stale" id="live"><span id="stamp">Connecting…</span></div><div class="by">Built by Wael</div></div>
+</nav>
+<main>
+  <section id="overview" aria-labelledby="head">
+    <div class="top">
+      <div><h1 id="head" aria-live="polite">Connecting…</h1><p id="sub"></p></div>
+      <button type="button" class="btn" id="find">Search everything <kbd>Ctrl K</kbd></button>
+      <div class="seg" role="group" aria-label="Theme">
         <button type="button" id="theme-auto" aria-pressed="true">Auto</button>
         <button type="button" id="theme-light" aria-pressed="false">Light</button>
         <button type="button" id="theme-dark" aria-pressed="false">Dark</button>
       </div>
-      <div class="toggle" role="group" aria-label="Card density">
-        <button type="button" id="density-compact" aria-pressed="true">Compact</button>
-        <button type="button" id="density-detailed" aria-pressed="false">Detailed</button>
+    </div>
+    <div class="banner" id="degraded" role="alert" hidden></div>
+    <div class="issues" id="issues" role="group" aria-label="Things to watch"></div>
+    <div class="stage">
+      <div class="seg views" role="group" aria-label="Devices view">
+        <button type="button" id="view-cards" aria-pressed="true">Shelf</button>
+        <button type="button" id="view-3d" aria-pressed="false">3D room</button>
       </div>
+      <div class="shelf" id="shelf"><div class="row" id="nodes" role="group" aria-label="Devices"></div></div>
+      <div class="room3d" id="room3d" hidden><div class="room3d-msg" id="room3d-msg" role="status"></div></div>
     </div>
-  </div>
-</header>
-<main id="main">
-  <div class="banner" id="degraded" role="alert"></div>
-  <section aria-labelledby="overview-heading">
-    <div class="overview">
-      <div><h2 id="overview-heading">Fleet overview</h2><div id="agents">Connecting…</div><div id="readiness"></div></div>
-      <div id="topology" role="group" aria-label="Device status"></div>
-    </div>
-    <div class="panel"><div class="kpis" id="kpis"></div></div>
   </section>
-  <section aria-labelledby="devices-heading">
-    <div class="section-head">
-      <h2 id="devices-heading">Devices</h2><span class="count" id="devices-count"></span>
-      <span class="hint" id="devices-hint">Click a device for details</span>
-      <div class="toggle" role="group" aria-label="Devices view">
-        <button type="button" id="view-cards" aria-pressed="true">Cards</button>
-        <button type="button" id="view-3d" aria-pressed="false">3D Room</button>
-      </div>
-    </div>
-    <div class="cards" id="nodes"></div>
-    <div class="room3d" id="room3d" hidden><div class="room3d-msg" id="room3d-msg" role="status"></div></div>
-  </section>
-  <div class="split">
-    <section aria-labelledby="workloads-heading">
-      <div class="section-head"><h2 id="workloads-heading">Workloads</h2><span class="count" id="workloads-count"></span></div>
-      <div class="panel">
-        <table class="data">
-          <thead><tr>
-            <th>Name</th><th class="hide-sm">Namespace</th><th class="hide-sm">Kind</th>
-            <th class="num">Ready</th><th class="num hide-sm">Restarts</th><th class="end">Status</th>
-          </tr></thead>
-          <tbody id="workloads"></tbody>
-        </table>
-      </div>
+  <div class="grid">
+    <section class="panel" id="activity" aria-labelledby="chart-title">
+      <div class="bar-head"><h2 id="chart-title">CPU by device</h2>
+        <div class="seg" id="metric" role="group" aria-label="Reading"></div>
+        <div class="seg" id="range" role="group" aria-label="Time range"></div></div>
+      <div class="key" id="key" role="group" aria-label="Highlight a device"></div>
+      <div id="chart"></div>
     </section>
-    <section aria-labelledby="namespaces-heading">
-      <div class="section-head"><h2 id="namespaces-heading">Namespaces</h2><span class="count" id="namespaces-count"></span></div>
-      <div class="panel">
-        <table class="data">
-          <thead><tr>
-            <th>Name</th><th class="num">Pods</th><th class="num hide-sm">Healthy</th><th class="end">Status</th>
-          </tr></thead>
-          <tbody id="namespaces"></tbody>
-        </table>
-      </div>
+    <section class="panel" aria-labelledby="capacity-title"><div class="bar-head"><h2 id="capacity-title">Room to grow</h2></div><div id="capacity"></div></section>
+    <section class="panel wide" id="pods" aria-labelledby="pods-title">
+      <div class="bar-head"><h2 id="pods-title">Where every pod runs</h2><div class="ramp" id="ramp"></div></div>
+      <div class="map" id="map"></div>
     </section>
+    <section class="panel wide" id="workloads" aria-labelledby="workloads-title">
+      <div class="bar-head"><h2 id="workloads-title">Workloads</h2>
+        <div class="seg" id="scope" role="group" aria-label="Which workloads"></div>
+        <input id="filter" type="search" placeholder="Filter by name" aria-label="Filter workloads"></div>
+      <table>
+        <thead><tr id="sorts"><th data-sort="name"><button type="button">Name</button></th><th class="hide" data-sort="namespace"><button type="button">Namespace</button></th><th>Ready</th><th class="hide">Running on</th><th data-sort="restarts"><button type="button">Restarts</button></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <button type="button" class="btn" id="more" hidden></button>
+    </section>
+    <section class="panel wide" id="warnings" aria-labelledby="warnings-title"><div class="bar-head"><h2 id="warnings-title">Warnings, last hour</h2></div><ul class="items" id="events"></ul></section>
   </div>
-  <section aria-labelledby="events-heading">
-    <div class="section-head"><h2 id="events-heading">Warnings</h2><span class="count" id="events-count"></span><span class="hint">Last hour</span></div>
-    <div class="panel"><ul class="events" id="events"></ul></div>
-  </section>
 </main>
-<footer class="site-footer"><span>Built by Wael</span><span>Refreshes every 5s</span></footer>
-<dialog class="device-modal" id="device-modal" aria-labelledby="modal-title">
-  <div class="modal-head">
-    <div><h2 id="modal-title"></h2><div class="modal-sub" id="modal-sub"></div></div>
-    <button type="button" class="modal-close" id="modal-close" aria-label="Close"></button>
-  </div>
-  <div class="modal-body" id="modal-body"></div>
-</dialog>
-<dialog class="device-modal" id="namespace-modal" aria-labelledby="namespace-modal-title">
-  <div class="modal-head">
-    <div><h2 id="namespace-modal-title"></h2><div class="modal-sub" id="namespace-modal-sub"></div></div>
-    <button type="button" class="modal-close" id="namespace-modal-close" aria-label="Close"></button>
-  </div>
-  <div class="modal-body" id="namespace-modal-body"></div>
-</dialog>
+</div>
+<dialog id="drawer" aria-labelledby="drawer-title"><div id="drawer-body"></div></dialog>
+<dialog id="palette" aria-label="Search"><input id="query" placeholder="Device, workload or namespace" aria-label="Search" autocomplete="off"><div id="hits"></div></dialog>
+<div id="tip" hidden></div>
 <script>
-const SVGNS = "http://www.w3.org/2000/svg";
-
-function el(tag, cls, text) {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
+"use strict";
+const $ = id => document.getElementById(id);
 const has = v => v !== null && v !== undefined;
 
-function fmtPct(v)  { return has(v) ? v.toFixed(0) + "%" : "—"; }
-function fmtTemp(v) { return has(v) ? v.toFixed(0) + "°C" : "—"; }
+// Every element on this page is built here, and strings only ever become
+// text nodes. Names and event messages come from the cluster, so this is
+// the reason there is no escaping to get wrong.
+function build(node, props, kids) {
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) if (has(kid) && kid !== false && kid !== "") node.append(kid);
+  return node;
+}
+const h = (tag, props, ...kids) => build(document.createElement(tag), props, kids);
+const g = (tag, props, ...kids) => build(document.createElementNS("http://www.w3.org/2000/svg", tag), props, kids);
 
+// A refresh rebuilds whole sections. Without this, a keyboard user would be
+// thrown back to the top of the page every 15 seconds.
+function keepFocus(draw) {
+  const key = document.activeElement && document.activeElement.getAttribute("data-key");
+  draw();
+  if (!key || document.activeElement.getAttribute("data-key") === key) return;
+  const again = document.querySelector('[data-key="' + CSS.escape(key) + '"]');
+  if (again) again.focus({ preventScroll: true });
+}
+
+// ---------- wording ----------
+const fmtPct = v => has(v) ? Math.round(v) + "%" : "—";
+const fmtTemp = v => has(v) ? Math.round(v) + "°C" : "—";
 function fmtBytes(v) {
   if (!has(v)) return "—";
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -652,1114 +363,651 @@ function fmtBytes(v) {
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
   return v.toFixed(v >= 10 || i === 0 ? 0 : 1) + " " + units[i];
 }
-
-function fmtUptime(s) {
-  if (!has(s)) return "—";
-  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
-  return d > 0 ? d + "d " + h + "h" : h + "h " + Math.floor((s % 3600) / 60) + "m";
+function fmtSpan(s) {
+  if (!has(s) || isNaN(s) || s < 0) return "—";
+  if (s < 3600) return Math.floor(s / 60) + " min";
+  if (s < 86400) return Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min";
+  const d = Math.floor(s / 86400);
+  return plural(d, "day");
 }
+const since = iso => !iso || String(iso).startsWith("0001") ? "—" : fmtSpan((Date.now() - new Date(iso)) / 1000);
+const clock = d => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+const count = (n, word) => (WORDS[n] || n) + " " + word + (n === 1 ? "" : "s");
+const title = n => n.displayName || n.name;
+const model = n => [n.deviceVendor, n.deviceModel].filter(Boolean).join(" ");
 
-// A pod's age, in the same "d h" / "h m" shape as a node's uptime — reused
-// rather than reinvented, since both answer "how long has this been
-// running" from a duration in seconds.
-function fmtAge(iso) {
-  if (!iso || String(iso).startsWith("0001")) return "—";
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  return isNaN(s) || s < 0 ? "—" : fmtUptime(s);
-}
-
-// How long the node has been *in the cluster*, which is not the uptime
-// beside it: a laptop rebooted an hour ago is still a two-month-old member.
-function fmtSince(iso) {
-  if (!iso || String(iso).startsWith("0001")) return "";
-  const days = (Date.now() - new Date(iso).getTime()) / 86400000;
-  if (isNaN(days)) return "";
-  if (days < 1) return "joined today";
-  if (days < 60) return "joined " + Math.round(days) + "d ago";
-  return "joined " + Math.round(days / 30) + "mo ago";
-}
-
-// Severity thresholds live in one place so colour and wording never drift.
-// The comparison uses the *displayed* (rounded) value: a disk at 79.6%
-// renders as "80%", and a card that reads 80% with no warning beside it
-// looks broken to anyone who knows the threshold is 80.
-function level(v, warn, bad) {
-  if (!has(v)) return "";
-  const shown = Math.round(v);
-  if (shown >= bad) return "critical";
-  if (shown >= warn) return "warning";
-  return "";
-}
-
-const THRESHOLDS = {
-  cpu:  [75, 90],
-  mem:  [80, 92],
-  disk: [80, 90],
-  temp: [75, 85],
-};
-
-// The sparkline is the trend channel of a stat tile: the line recedes in a
-// de-emphasis step and the current reading is the accent dot, so the eye
-// lands on "now" and reads the history as context. Nulls are failed
-// samples, so the line breaks rather than drawing a straight segment
-// across a period nothing was known about.
-function sparkline(values, label, unit, opts) {
-  opts = opts || {};
-  const w = opts.width || 120, h = opts.height || 22, pad = 3;
-  const svg = document.createElementNS(SVGNS, "svg");
-  svg.setAttribute("viewBox", "0 0 " + w + " " + h);
-  svg.setAttribute("width", w);
-  svg.setAttribute("height", h);
-  svg.setAttribute("role", "img");
-
-  const real = (values || []).filter(has);
-  const title = document.createElementNS(SVGNS, "title");
-  title.textContent = real.length < 2
-    ? label + ": no history yet"
-    : label + " over the last 2h: low " + Math.min(...real).toFixed(0) + unit +
-      ", high " + Math.max(...real).toFixed(0) + unit;
-  svg.appendChild(title);
-  svg.setAttribute("aria-label", title.textContent);
-  if (real.length < 2) return svg;
-
-  let lo = has(opts.min) ? opts.min : Math.min(...real);
-  let hi = has(opts.max) ? opts.max : Math.max(...real);
-  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-
-  const x = i => pad + (i / Math.max(values.length - 1, 1)) * (w - 2 * pad);
-  const y = v => h - pad - ((v - lo) / (hi - lo)) * (h - 2 * pad);
-
-  // Each unbroken run gets a faint area under it, which gives the trend
-  // some weight without competing with the line, then the line itself.
-  let run = [];
-  const flush = () => {
-    if (run.length >= 2) {
-      const first = run[0].split(",")[0], last = run[run.length - 1].split(",")[0];
-      const area = document.createElementNS(SVGNS, "path");
-      area.setAttribute("d", "M" + run.join(" L") + " L" + last + "," + (h - pad) + " L" + first + "," + (h - pad) + " Z");
-      area.setAttribute("fill", "var(--accent-fill)");
-      svg.appendChild(area);
-      const path = document.createElementNS(SVGNS, "path");
-      path.setAttribute("d", "M" + run.join(" L"));
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke", "var(--accent)");
-      path.setAttribute("stroke-opacity", "0.75");
-      path.setAttribute("stroke-width", "1.5");
-      path.setAttribute("stroke-linejoin", "round");
-      path.setAttribute("stroke-linecap", "round");
-      svg.appendChild(path);
-    }
-    run = [];
-  };
-  let lastIdx = -1;
-  values.forEach((v, i) => {
-    if (!has(v)) { flush(); return; }
-    lastIdx = i;
-    run.push(x(i).toFixed(1) + "," + y(v).toFixed(1));
-  });
-  flush();
-
-  if (lastIdx >= 0) {
-    // The end dot carries a ring in the surface colour so it stays legible
-    // where it sits on top of the line it terminates.
-    const dot = document.createElementNS(SVGNS, "circle");
-    dot.setAttribute("cx", x(lastIdx).toFixed(1));
-    dot.setAttribute("cy", y(values[lastIdx]).toFixed(1));
-    dot.setAttribute("r", "2.75");
-    dot.setAttribute("fill", "var(--accent)");
-    dot.setAttribute("stroke", "var(--surface-1)");
-    dot.setAttribute("stroke-width", "2");
-    svg.appendChild(dot);
-  }
-  return svg;
-}
-
-// Meter: the unfilled track is a lighter step of the fill's own ramp, so
-// the bar reads as one object rather than a fill on neutral grey.
-function meter(pct, severity) {
-  const bar = el("div", "meter");
-  const fill = el("i", severity);
-  fill.style.width = Math.max(0, Math.min(100, pct || 0)) + "%";
-  bar.appendChild(fill);
-  return bar;
-}
-
-// Stat tile: label, value, optional severity word, optional trend. The
-// same component builds a device card metric — density toggling costs no
-// second render path since it's pure CSS around the same markup.
-function tile(label, valueText, opts) {
-  opts = opts || {};
-  const box = el("div", "tile" + (opts.wide ? " wide" : ""));
-  const head = el("div", "head");
-  head.appendChild(el("span", "label", label));
-  const readout = el("div", "readout");
-  readout.appendChild(el("span", "value", valueText));
-  if (opts.severity) readout.appendChild(el("span", "sev " + opts.severity, opts.word || opts.severity));
-  head.appendChild(readout);
-  box.appendChild(head);
-  if (opts.viz) {
-    const viz = el("div", "viz");
-    viz.appendChild(opts.viz);
-    box.appendChild(viz);
-  }
-  if (opts.note) box.appendChild(el("span", "note", opts.note));
-  return box;
-}
-
-// One small icon set for the overview KPI row and device/alert badges,
-// drawn the same way the chassis glyphs are: strokes on currentColor, so
-// every icon themes with the badge colour around it rather than carrying
-// its own.
-const ICONS = {
-  devices:   "M1.5 2.5h13v4h-13zM1.5 9.5h13v4h-13zM3.5 4.5h1M3.5 11.5h1",
-  cpu:       "M5.5 5.5h9v9h-9zM8 2.5v2M12 2.5v2M8 15.5v2M12 15.5v2M2.5 8h2M2.5 12h2M15.5 8h2M15.5 12h2",
-  memory:    "M3 4.5h14v3h-14zM3 8.5h14v3h-14zM3 12.5h14v3h-14z",
-  disk:      "M2.5 4.5h15v11h-15zM2.5 8.5h15M13 12.5h.01M15.5 12.5h.01",
-  temp:      "M10 3v8",
-  power:     "M11 2L4 12h5l-1.5 7L17 8h-5.5z",
-  workloads: "M3 3h5v5h-5zM12 3h5v5h-5zM3 12h5v5h-5zM12 12h5v5h-5z",
-  warning:   "M10 2.3L18.3 17h-16.6zM10 7.3v4.7M10 14.7h.01",
-  alert:     "M10 2.8L18 16.6H2zM10 7.6v4M10 14.2v.01",
-  check:     "M4.5 10.5l3.5 3.5 7.5-8",
-  chevron:   "M7.5 4.5l5.5 5.5-5.5 5.5",
-  close:     "M5 5l10 10M15 5L5 15",
-};
-
-// icon() builds a small badge glyph from one of the ICONS paths, with an
-// optional extra circle (the thermometer bulb) or a solid fill (the power
-// bolt reads better filled than outlined at this size).
-function icon(name, opts) {
-  opts = opts || {};
-  const svg = document.createElementNS(SVGNS, "svg");
-  const size = String(opts.size || 16);
-  svg.setAttribute("width", size);
-  svg.setAttribute("height", size);
-  svg.setAttribute("viewBox", "0 0 20 20");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(SVGNS, "path");
-  path.setAttribute("d", ICONS[name]);
-  path.setAttribute("fill", opts.fill ? "currentColor" : "none");
-  path.setAttribute("stroke", opts.fill ? "none" : "currentColor");
-  path.setAttribute("stroke-width", "1.5");
-  path.setAttribute("stroke-linecap", "round");
-  path.setAttribute("stroke-linejoin", "round");
-  svg.appendChild(path);
-  if (opts.circle) {
-    const c = document.createElementNS(SVGNS, "circle");
-    c.setAttribute("cx", opts.circle[0]);
-    c.setAttribute("cy", opts.circle[1]);
-    c.setAttribute("r", opts.circle[2]);
-    c.setAttribute("fill", "none");
-    c.setAttribute("stroke", "currentColor");
-    c.setAttribute("stroke-width", "1.5");
-    svg.appendChild(c);
-  }
-  return svg;
-}
-
-// The 3-node mark in the header — an abstract cluster, not a chassis, so it
-// reads as the product rather than as one more device glyph.
-function logoMark() {
-  const svg = document.createElementNS(SVGNS, "svg");
-  svg.setAttribute("width", "20");
-  svg.setAttribute("height", "20");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(SVGNS, "path");
-  path.setAttribute("d", "M6 18L12 7L18 18Z");
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", "1.6");
-  path.setAttribute("stroke-linejoin", "round");
-  svg.appendChild(path);
-  for (const [cx, cy] of [[6, 18], [18, 18], [12, 7]]) {
-    const c = document.createElementNS(SVGNS, "circle");
-    c.setAttribute("cx", cx); c.setAttribute("cy", cy); c.setAttribute("r", "2.4");
-    // Filled with the logo chip's own background so each node reads as a
-    // ring sitting on top of the edges it joins.
-    c.setAttribute("fill", "var(--text-primary)");
-    c.setAttribute("stroke", "currentColor");
-    c.setAttribute("stroke-width", "1.6");
-    svg.appendChild(c);
-  }
-  return svg;
-}
-
-// One cell of the overview strip: a muted icon and label, the value, an
-// optional severity word, then a trend or a note. The icon is neutral —
-// on this page colour is reserved for status.
-function kpiCard(iconName, iconOpts, label, valueText, opts) {
-  opts = opts || {};
-  const card = el("div", "kpi" + (opts.severity ? " sev-" + opts.severity : ""));
-  const top = el("div", "kpi-top");
-  top.appendChild(icon(iconName, Object.assign({ size: 15 }, iconOpts)));
-  top.appendChild(el("span", "kpi-label", label));
-  card.appendChild(top);
-  const readout = el("div", "kpi-readout");
-  if (opts.valueNode) readout.appendChild(opts.valueNode);
-  else readout.appendChild(el("span", "kpi-value", valueText));
-  if (opts.severity && !opts.wordInValue) readout.appendChild(el("span", "sev " + opts.severity, opts.word || opts.severity));
-  card.appendChild(readout);
-  if (opts.viz) {
-    const viz = el("div", "kpi-viz");
-    viz.appendChild(opts.viz);
-    card.appendChild(viz);
-  }
-  if (opts.note) card.appendChild(el("div", "kpi-note", opts.note));
-  return card;
-}
-
-function batteryReadout(n) {
-  const b = n.battery;
-  if (!b || (!has(b.percent) && !has(b.acOnline))) {
-    // The agent answered, and what it found was no battery — a mini-PC or
-    // a Pi. That is a fact about the device, not a missing reading, so it
-    // gets a word rather than the em dash that means "not known".
-    if (has(n.uptimeSeconds) || has(n.tempC)) return { text: "no battery", sev: "", word: "", absent: true };
-    return { text: "—", sev: "", word: "" };
-  }
-  if (!has(b.percent)) return { text: b.acOnline ? "on AC" : "on battery", sev: "", word: "" };
-  const onBattery = b.status === "Discharging";
-  const text = b.percent + "%" + (onBattery ? " · on battery" : (b.acOnline ? " · AC" : ""));
-  if (onBattery && b.percent < 25) return { text, sev: "critical", word: "low" };
-  if (onBattery) return { text, sev: "warning", word: "unplugged" };
-  return { text, sev: "", word: "" };
-}
-
-// Whether the per-node agent has ever reported anything for this node, as
-// opposed to reporting and finding no battery. A node with no agent at all
-// (missing DaemonSet toleration, ImagePullBackOff, ...) gets one tile that
-// says so, rather than two tiles individually shrugging with an em dash —
-// that reads as broken next to a fully-populated card, not as "unknown".
-function hasAgentData(n) {
-  const b = n.battery;
-  return has(n.cpuModel) || has(n.uptimeSeconds) || has(n.tempC) ||
-    (b != null && (has(b.percent) || has(b.acOnline)));
-}
-
-// One row shape for both lists in a device's drill-down: a primary label,
-// an optional muted meta line under it, and a status pill pinned right.
-function drillRow(primary, meta, pillClass, pillText) {
-  const li = el("li", "drill-row");
-  const main = el("div", "main");
-  main.appendChild(el("span", "name", primary));
-  if (meta) main.appendChild(el("span", "meta", meta));
-  li.appendChild(main);
-  li.appendChild(el("span", "pill " + pillClass, pillText));
-  return li;
-}
-
-function workloadStatus(w) {
-  if (!w.healthy) return "degraded";
-  return w.shutdown ? w.shutdown + " shut down" : "ok";
-}
-
-function drillWorkloadRow(w) {
-  const bits = [w.namespace, w.kind, w.ready + "/" + w.desired];
-  if (w.restarts) bits.push(w.restarts + (w.restarts === 1 ? " restart" : " restarts"));
-  return drillRow(w.name, bits.join(" · "), w.healthy ? (w.shutdown ? "plain" : "good") : "critical", workloadStatus(w));
-}
-
-function drillPodRow(p) {
-  const bits = [p.namespace];
-  if (p.restarts) bits.push(p.restarts + (p.restarts === 1 ? " restart" : " restarts"));
-  bits.push(fmtAge(p.createdAt));
-  return drillRow(p.name, bits.join(" · "), p.shutdown ? "plain" : p.healthy ? "good" : "critical", p.shutdown ? "Shut down" : p.phase);
-}
-
-// Quota keys carry their unit in the name (limits.cpu, requests.memory,
-// pods, count/services, ...) — there is no separate unit field in the
-// Kubernetes API, so the resource name is what tells cores from bytes
-// from a plain object count.
-function fmtQuotaValue(resource, v) {
-  if (resource.includes("cpu")) return (v < 10 && v % 1 !== 0 ? v.toFixed(2) : v.toFixed(0)) + " cores";
-  if (resource.includes("memory") || resource.includes("storage")) return fmtBytes(v);
-  return String(Math.round(v));
-}
-
-function fmtKV(m) {
-  return Object.entries(m || {}).map(([k, v]) => k + "=" + v).join(", ");
-}
-
-function drillQuotaRow(q) {
-  const sev = level(q.percent, 80, 95);
-  const pillText = has(q.percent) ? q.percent.toFixed(0) + "%" : "—";
-  const li = drillRow(q.resource, fmtQuotaValue(q.resource, q.used) + " / " + fmtQuotaValue(q.resource, q.hard),
-    sev || "plain", pillText);
-  if (has(q.percent)) li.querySelector(".main").appendChild(meter(q.percent, sev));
-  return li;
-}
-
-function drillLimitRangeRow(item) {
-  const parts = [];
-  if (Object.keys(item.default || {}).length) parts.push("default " + fmtKV(item.default));
-  if (Object.keys(item.defaultRequest || {}).length) parts.push("request " + fmtKV(item.defaultRequest));
-  if (Object.keys(item.min || {}).length) parts.push("min " + fmtKV(item.min));
-  if (Object.keys(item.max || {}).length) parts.push("max " + fmtKV(item.max));
-  return drillRow(item.type, parts.join(" · "), "plain", "limit");
-}
-
-function drillPVCRow(p) {
-  const bits = [p.storageClass || "no storage class", fmtBytes(p.capacityBytes)];
-  if (p.accessModes && p.accessModes.length) bits.push(p.accessModes.join(", "));
-  return drillRow(p.name, bits.join(" · "), p.bound ? "good" : "critical", p.phase);
-}
-
-function drillServiceRow(s) {
-  const ports = (s.ports || []).map(p => p.port + "/" + p.protocol).join(", ");
-  const bits = [s.clusterIP || "—"];
-  if (ports) bits.push(ports);
-  return drillRow(s.name, bits.join(" · "), "plain", s.type);
-}
-
-// One table cell, optionally with a class — the tables are built the same
-// way as every other element on the page, through textContent only.
-function td(cls, text) { return el("td", cls, text); }
-
-function statusCell(healthy, okText, badText) {
-  const c = td("end");
-  c.appendChild(el("span", "pill " + (healthy ? "good" : "critical"), healthy ? okText : badText));
-  return c;
-}
-
-// The fleet-wide workload table: one row per workload regardless of which
-// device it landed on. Ready reads as a fraction so a 3/4 DaemonSet is
-// obviously one pod short, not just "degraded".
-function workloadRow(w) {
-  const tr = el("tr");
-  tr.appendChild(td("name", w.name));
-  tr.appendChild(td("sub hide-sm", w.namespace));
-  tr.appendChild(td("dim hide-sm", w.kind));
-  tr.appendChild(td("num", w.ready + "/" + w.desired));
-  tr.appendChild(td("num hide-sm" + (w.restarts ? "" : " dim"), String(w.restarts)));
-  if (w.healthy && w.shutdown) tr.appendChild(td("dim", workloadStatus(w)));
-  else tr.appendChild(statusCell(w.healthy, "ok", "degraded"));
-  return tr;
-}
-
-// A namespace row drills into its own modal. The name is a real <button>
-// so keyboard and screen-reader users get a proper control; the row is the
-// bigger mouse target and catches the button's click as it bubbles.
-function namespaceRow(ns) {
-  const tr = el("tr", "drill");
-  const name = td("name");
-  const btn = el("button", "row-link", ns.name);
-  btn.type = "button";
-  btn.setAttribute("aria-haspopup", "dialog");
-  name.appendChild(btn);
-  tr.appendChild(name);
-  tr.appendChild(td("num", String(ns.podCount)));
-  tr.appendChild(td("num hide-sm" + (ns.workloadCount ? "" : " dim"),
-    ns.workloadCount ? (ns.workloadCount - ns.unhealthyWorkloads) + "/" + ns.workloadCount : "—"));
-  const healthy = ns.unhealthyWorkloads === 0;
-  const status = statusCell(healthy, "ok", "degraded");
-  const chev = el("span", "chev");
-  chev.appendChild(icon("chevron", { size: 14 }));
-  status.appendChild(chev);
-  tr.appendChild(status);
-  tr.addEventListener("click", () => openNamespaceModal(ns));
-  return tr;
-}
-
-// A modal section heading with its item count in the same chip style the
-// page's own section headings use.
-function modalHeading(text, n) {
-  const h = el("h4", null, text);
-  if (has(n)) h.appendChild(el("span", "count", String(n)));
-  return h;
-}
-
-function openNamespaceModal(ns) {
-  document.getElementById("namespace-modal-title").textContent = ns.name;
-  const sub = [ns.phase, ns.podCount + (ns.podCount === 1 ? " pod" : " pods")];
-  if (ns.workloadCount) sub.push((ns.workloadCount - ns.unhealthyWorkloads) + "/" + ns.workloadCount + " workloads healthy");
-  const created = fmtSince(ns.createdAt).replace(/^joined/, "created");
-  if (created) sub.push(created);
-  document.getElementById("namespace-modal-sub").textContent = sub.join(" · ");
-  const body = document.getElementById("namespace-modal-body");
-  body.replaceChildren();
-
-  if (ns.quota.length) {
-    body.appendChild(modalHeading("Quota"));
-    const ql = el("ul", "drill-list");
-    ql.replaceChildren(...ns.quota.map(drillQuotaRow));
-    body.appendChild(ql);
-  }
-  if (ns.limitRanges.length) {
-    body.appendChild(modalHeading("Limit ranges"));
-    const ll = el("ul", "drill-list");
-    ll.replaceChildren(...ns.limitRanges.map(drillLimitRangeRow));
-    body.appendChild(ll);
-  }
-
-  body.appendChild(modalHeading("PVCs", ns.pvcs.length));
-  if (ns.pvcs.length) {
-    const pl = el("ul", "drill-list");
-    pl.replaceChildren(...ns.pvcs.map(drillPVCRow));
-    body.appendChild(pl);
-  } else {
-    body.appendChild(el("div", "empty", "No PVCs in this namespace."));
-  }
-
-  body.appendChild(modalHeading("Services", ns.services.length));
-  if (ns.services.length) {
-    const sl = el("ul", "drill-list");
-    sl.replaceChildren(...ns.services.map(drillServiceRow));
-    body.appendChild(sl);
-  } else {
-    body.appendChild(el("div", "empty", "No services in this namespace."));
-  }
-
-  document.getElementById("namespace-modal").showModal();
-}
-
-function initNamespaceModal() {
-  const modal = document.getElementById("namespace-modal");
-  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
-  document.getElementById("namespace-modal-close").addEventListener("click", () => modal.close());
-}
-
-// One 14px glyph per chassis class, drawn on currentColor so it themes with
-// the badge colour around it. The word is always rendered too — the shape
-// narrows the search, it never carries the meaning alone.
-const GLYPHS = {
-  laptop:       "M3.5 3.5h9v6h-9zM1.5 11h13l-1 1.5h-11z",
-  desktop:      "M4.5 1.5h7v13h-7zM6 3.5h4M6 5.5h4",
-  "mini-pc":    "M1.5 4.5h13v7h-13zM3.5 8h2M11.5 8h1",
-  "all-in-one": "M2.5 2.5h11v8h-11zM6.5 13h3M8 10.5v2.5",
-  server:       "M1.5 2.5h13v4h-13zM1.5 9.5h13v4h-13zM3.5 4.5h1M3.5 11.5h1",
-  sbc:          "M3.5 3.5h9v9h-9zM6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2",
-  embedded:     "M3.5 3.5h9v9h-9zM6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2",
-  tablet:       "M3.5 1.5h9v13h-9zM7 12.5h2",
-  "stick-pc":   "M2.5 6.5h9v3h-9zM11.5 7.5h2v1h-2",
-  vm:           "M2.5 3.5h11v9h-11zM5.5 6.5h5v3h-5",
-  unknown:      "M2.5 3.5h11v9h-11z",
-};
-
-// The words a person would use for each chassis class. The class keys are
-// the agent's own vocabulary; these are only how they read on the page.
 const CLASS_LABELS = {
   laptop: "Laptop", desktop: "Desktop", "mini-pc": "Mini PC", "all-in-one": "All-in-one",
   server: "Server", sbc: "Single-board computer", embedded: "Embedded board",
   tablet: "Tablet", "stick-pc": "Stick PC", vm: "Virtual machine",
 };
-function classLabel(cls) { return cls ? CLASS_LABELS[cls] || cls : ""; }
 
-function glyph(cls) {
-  const svg = document.createElementNS(SVGNS, "svg");
-  svg.setAttribute("width", "16");
-  svg.setAttribute("height", "16");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(SVGNS, "path");
-  path.setAttribute("d", GLYPHS[cls] || GLYPHS.unknown);
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", "1.2");
-  path.setAttribute("stroke-linecap", "round");
-  path.setAttribute("stroke-linejoin", "round");
-  svg.appendChild(path);
-  return svg;
+// Severity thresholds and their wording live in one place so the two never
+// drift. The comparison uses the displayed, rounded value: a disk that
+// reads 80% with no warning beside it looks broken.
+const LIMITS = {
+  cpu:  { warn: 75, bad: 90, words: ["busy", "saturated"] },
+  mem:  { warn: 80, bad: 92, words: ["high", "near its limit"] },
+  disk: { warn: 80, bad: 90, words: ["filling up", "almost full"] },
+  temp: { warn: 75, bad: 85, words: ["hot", "overheating"] },
+};
+function level(kind, v) {
+  if (!has(v)) return "";
+  const shown = Math.round(v), at = LIMITS[kind];
+  return shown >= at.bad ? "critical" : shown >= at.warn ? "warning" : "";
 }
+const wording = (kind, sev) => LIMITS[kind].words[sev === "critical" ? 1 : 0];
 
-// The device line: what the machine is, in the words someone would use out
-// loud. Unknown parts are dropped rather than dashed — on an identity line
-// a row of em dashes tells you less than a shorter line does.
-function deviceLine(n) {
-  const row = el("div", "device");
-  const b = el("div", "badge");
-  b.appendChild(glyph(n.deviceClass));
-  row.appendChild(b);
-  const who = el("div", "who");
-  row.appendChild(who);
+const hasAgentData = n => has(n.cpuModel) || has(n.uptimeSeconds) || has(n.tempC);
 
-  const model = deviceModel(n);
-  if (!model && !n.deviceClass) {
-    row.classList.add("unknown");
-    who.appendChild(el("span", null, "unidentified device"));
-    row.title = annotateHint(n);
-    return row;
+// Everything on one device worth a person's attention, worst first.
+function deviceIssues(n) {
+  if (n.shutdown) return [];
+  const out = [], name = title(n);
+  if (!n.ready) out.push({ sev: "critical", short: "NotReady", text: name + " is not responding (NotReady)" });
+  for (const [kind, v, what, shown] of [
+    ["cpu", n.cpuPercent, "CPU", fmtPct], ["mem", n.memPercent, "memory", fmtPct], ["disk", n.diskPercent, "disk", fmtPct],
+  ]) {
+    const sev = level(kind, v);
+    if (sev) out.push({ sev, short: what + " " + wording(kind, sev), text: name + " " + what + " is " + wording(kind, sev) + ", " + shown(v) });
   }
-  // The model leads because it is the more specific answer; the chassis
-  // class sits under it as a category. A class with no model is promoted
-  // to the main line rather than leaving it empty.
-  who.appendChild(el("span", "model", model || classLabel(n.deviceClass)));
-  if (model && n.deviceClass) who.appendChild(el("span", "class", classLabel(n.deviceClass)));
-  return row;
-}
-
-function deviceModel(n) {
-  return [n.deviceVendor, n.deviceModel].filter(Boolean).join(" ");
-}
-
-function annotateHint(n) {
-  return "No usable DMI on this node. Name it with:\n" +
-    "kubectl annotate node " + n.name + " k3s-dash/model=\"…\" k3s-dash/type=laptop";
-}
-
-// What the node *is*, as opposed to what it is doing. These values do not
-// move between samples, so they belong under the title as context rather
-// than in a stat tile with a sparkline. Unknown parts are dropped rather
-// than shown as em dashes. The lines have separate sources — capacities and
-// platform come from the API server, the CPU model from the node's own
-// agent — so any of them can be present without the others.
-function specLines(n) {
-  const hardware = [];
-  if (n.cpuModel) hardware.push(n.cpuModel);
-  if (n.cpuCores) hardware.push(n.cpuCores + (n.cpuCores === 1 ? " core" : " cores"));
-  if (n.memTotalBytes) hardware.push(fmtBytes(n.memTotalBytes) + " RAM");
-  if (n.diskTotalBytes) hardware.push(fmtBytes(n.diskTotalBytes) + " disk");
-
-  const ops = [];
-  if (n.internalIP) ops.push(n.internalIP);
-  ops.push(n.podCount + (n.podCount === 1 ? " pod" : " pods"));
-  if (has(n.uptimeSeconds)) ops.push("up " + fmtUptime(n.uptimeSeconds));
-
-  // The platform strings (OS, kernel, arch, kubelet) and join date live in
-  // the device's pop-out instead — on the card they were two more grey
-  // lines between the name and the numbers, for facts that rarely matter
-  // at a glance.
-  return [hardware, ops].filter(parts => parts.length).map(parts => parts.join(" · "));
-}
-
-// The worst severity across a node's own metrics, used to accent the
-// card's top border — trouble is visible from the section overview
-// before anyone reads a single number.
-function cardSeverity(n) {
-  if (!n.ready) return "critical";
-  let worst = "";
-  for (const [v, t] of [[n.cpuPercent, THRESHOLDS.cpu], [n.memPercent, THRESHOLDS.mem],
-                        [n.diskPercent, THRESHOLDS.disk], [n.tempC, THRESHOLDS.temp]]) {
-    const sev = level(v, ...t);
-    if (sev === "critical") return "critical";
-    if (sev === "warning") worst = "warning";
+  const heat = level("temp", n.tempC);
+  if (heat) out.push({ sev: heat, short: wording("temp", heat), text: name + " is " + wording("temp", heat) + ", " + fmtTemp(n.tempC) });
+  const b = n.battery;
+  if (b && b.status === "Discharging") {
+    const low = has(b.percent) && b.percent < 25;
+    out.push({ sev: low ? "critical" : "warning", short: "on battery", text: name + " is on battery, " + fmtPct(b.percent) });
   }
-  if (n.battery && n.battery.status === "Discharging") {
-    if (has(n.battery.percent) && n.battery.percent < 25) return "critical";
-    worst = worst || "warning";
-  }
-  return worst;
+  if (n.cordoned) out.push({ sev: "warning", short: "cordoned", text: name + " is cordoned, so it takes no new pods" });
+  if (n.ready && !hasAgentData(n)) out.push({ sev: "warning", short: "no sensor data", text: name + " is not sending temperature or battery readings" });
+  return out.sort((a, z) => (z.sev === "critical") - (a.sev === "critical"));
 }
 
-// lastSnapshot lets a click handler (theme toggle, device modal) re-render
-// immediately with the data already on screen, rather than waiting for the
-// next 5s poll.
-let lastSnapshot = null;
+// ---------- drawing ----------
+const COLORS = 7;
+const DASHES = ["", "6 4", "2 3"];
+let snap = null, order = [], active = [], palette = [];
 
-function nodeCard(n, s) {
-  const sev = cardSeverity(n);
-  const card = el("div", "card" + (sev ? " sev-" + sev : ""));
+const color = n => "var(--s" + palette.indexOf(n.name) % COLORS + ")";
+const dash = n => DASHES[Math.floor(palette.indexOf(n.name) / COLORS) % DASHES.length];
 
-  const head = el("div", "card-head");
-  const titleWrap = el("div", "card-title");
-  const title = el("h3");
-  title.appendChild(el("span", null, n.displayName || n.name));
-  // The Kubernetes node name is what kubectl answers to, so a friendly name
-  // never replaces it — it only leads.
-  if (n.displayName) title.appendChild(el("span", "alias", n.name));
-  titleWrap.appendChild(title);
-  head.appendChild(titleWrap);
-  const pills = el("div", "card-pills");
-  if (n.controlPlane) pills.appendChild(el("span", "pill plain", "control-plane"));
-  pills.appendChild(el("span", "pill " + (n.ready ? "good" : "critical"), n.ready ? "Ready" : "NotReady"));
-  head.appendChild(pills);
-  card.appendChild(head);
-
-  card.appendChild(deviceLine(n));
-  for (const line of specLines(n)) card.appendChild(el("div", "spec", line));
-
-  const stats = el("div", "stats");
-
-  const cpuSev = level(n.cpuPercent, ...THRESHOLDS.cpu);
-  stats.appendChild(tile("CPU", fmtPct(n.cpuPercent), {
-    severity: cpuSev, word: cpuSev === "critical" ? "saturated" : "busy",
-    viz: sparkline(n.series.cpuPercent, "CPU", "%", { min: 0, max: 100 }),
-  }));
-
-  const memSev = level(n.memPercent, ...THRESHOLDS.mem);
-  stats.appendChild(tile("Memory", fmtPct(n.memPercent), {
-    severity: memSev, word: memSev === "critical" ? "near limit" : "high",
-    viz: sparkline(n.series.memPercent, "Memory", "%", { min: 0, max: 100 }),
-  }));
-
-  const diskSev = level(n.diskPercent, ...THRESHOLDS.disk);
-  stats.appendChild(tile("Disk", fmtPct(n.diskPercent), {
-    severity: diskSev, word: diskSev === "critical" ? "almost full" : "filling",
-    viz: meter(n.diskPercent, diskSev),
-  }));
-
-  if (hasAgentData(n)) {
-    const tempSev = level(n.tempC, ...THRESHOLDS.temp);
-    stats.appendChild(tile("Temp", fmtTemp(n.tempC), {
-      severity: tempSev, word: tempSev === "critical" ? "overheating" : "hot",
-      viz: sparkline(n.series.tempC, "Temperature", "°C"),
-    }));
-
-    const bat = batteryReadout(n);
-    stats.appendChild(tile("Battery", bat.text, {
-      wide: true, severity: bat.sev, word: bat.word,
-      // A device with no battery has no battery history to draw either.
-      viz: bat.absent ? null : sparkline(n.series.batteryPercent, "Battery", "%", { min: 0, max: 100 }),
-    }));
-  } else {
-    stats.appendChild(tile("Agent", "not reporting", {
-      wide: true,
-      note: "CPU, memory and disk still come from the API server.",
-    }));
+// Averages runs of k samples. Null means a failed sample: a bucket of
+// nothing but nulls stays null, so the line breaks instead of inventing
+// a reading.
+function bucket(values, k) {
+  const out = [];
+  for (let i = 0; i < values.length; i += k) {
+    const real = values.slice(i, i + k).filter(has);
+    out.push(real.length ? real.reduce((a, b) => a + b) / real.length : null);
   }
-
-  card.appendChild(stats);
-
-  // The whole card is the click target for its pop-out — no button, no
-  // hint row, just the card. Every card gets one now, even with no pods,
-  // because the pop-out also carries the platform details the card leaves
-  // out.
-  card.classList.add("clickable");
-  card.setAttribute("role", "button");
-  card.setAttribute("tabindex", "0");
-  card.setAttribute("aria-haspopup", "dialog");
-  card.setAttribute("aria-label", "View details, workloads and pods for " + (n.displayName || n.name));
-  card.addEventListener("click", () => openDeviceModal(n, s));
-  card.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDeviceModal(n, s); }
+  return out;
+}
+function linePath(values, x, y) {
+  let d = "", pen = false;
+  values.forEach((v, i) => {
+    if (!has(v)) { pen = false; return; }
+    d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1);
+    pen = true;
   });
-
-  return card;
+  return d;
+}
+function sparkline(values, stroke, label) {
+  const v = bucket(values || [], 8), real = v.filter(has);
+  if (real.length < 2) return null;
+  const top = Math.max(...real) * 1.1 || 1;
+  return g("svg", { class: "spark", viewBox: "0 0 100 40", preserveAspectRatio: "none", role: label && "img", "aria-label": label, "aria-hidden": label ? null : "true" },
+    g("path", { d: linePath(v, i => i / (v.length - 1) * 100, y => 38 - y / top * 36), fill: "none", stroke, "stroke-width": 1.6, "vector-effect": "non-scaling-stroke" }));
 }
 
-// The device modal is one shared <dialog>, filled in fresh per click —
-// native showModal()/close() give us the backdrop, Escape-to-close and
-// focus trapping for free, so there's no custom overlay to get wrong.
-function openDeviceModal(n, s) {
-  const devicePods = s.pods.filter(p => p.node === n.name);
-  const ownerKeys = new Set(
-    devicePods.filter(p => p.workload).map(p => p.namespace + "/" + p.workload)
-  );
-  const deviceWorkloads = s.workloads.filter(w => ownerKeys.has(w.namespace + "/" + w.name));
-
-  document.getElementById("modal-title").textContent = n.displayName || n.name;
-  const sub = [];
-  if (n.displayName) sub.push(n.name);
-  sub.push(n.shutdown ? "Planned shutdown" : n.ready ? "Ready" : "NotReady");
-  if (n.controlPlane) sub.push("control-plane");
-  document.getElementById("modal-sub").textContent = sub.join(" · ");
-
-  const body = document.getElementById("modal-body");
-  body.replaceChildren();
-
-  body.appendChild(modalHeading("Details"));
-  body.appendChild(deviceFacts(n));
-
-  if (deviceWorkloads.length) {
-    body.appendChild(modalHeading("Workloads", deviceWorkloads.length));
-    const wl = el("ul", "drill-list");
-    wl.replaceChildren(...deviceWorkloads.map(drillWorkloadRow));
-    body.appendChild(wl);
+function figure(n) {
+  const cpu = h("span", { class: "big" }, fmtPct(n.cpuPercent), h("small", {}, "CPU"));
+  if (n.deviceClass === "laptop") {
+    if (n.shutdown) return [h("span", { class: "slab" })];
+    return [
+      h("span", { class: "lid" }, n.ready
+        ? h("span", { class: "scr" }, cpu, sparkline(n.series.cpuPercent, "#6bb0f5"))
+        : h("span", { class: "scr dead" }, "No signal")),
+      h("span", { class: "deck" }), h("span", { class: "lip" }),
+    ];
   }
-  body.appendChild(modalHeading("Pods", devicePods.length));
-  if (devicePods.length) {
-    const pl = el("ul", "drill-list");
-    pl.replaceChildren(...devicePods.map(drillPodRow));
-    body.appendChild(pl);
-  } else {
-    body.appendChild(el("div", "empty", "No pods scheduled on this device."));
-  }
-
-  document.getElementById("device-modal").showModal();
-}
-
-// The device's spec sheet: everything that describes the box rather than
-// what it is doing. Unknown facts are left out, not dashed, for the same
-// reason the identity line drops them.
-function deviceFacts(n) {
-  const facts = [
-    ["Model", deviceModel(n)],
-    ["Type", classLabel(n.deviceClass)],
-    ["CPU", n.cpuModel],
-    ["Cores", n.cpuCores ? n.cpuCores + (n.cpuCores === 1 ? " core" : " cores") : ""],
-    ["Memory", n.memTotalBytes ? fmtBytes(n.memTotalBytes) + " RAM" : ""],
-    ["Disk", n.diskTotalBytes ? fmtBytes(n.diskTotalBytes) + " disk" : ""],
-    ["Internal IP", n.internalIP],
-    ["Uptime", has(n.uptimeSeconds) ? fmtUptime(n.uptimeSeconds) : ""],
-    ["Joined", fmtSince(n.joinedAt).replace(/^joined /, "")],
-    ["OS", n.osImage],
-    ["Kernel", n.kernelVersion],
-    ["Architecture", n.architecture],
-    ["Kubelet", n.kubeletVersion],
+  const running = n.ready && !n.shutdown;
+  return [
+    running && h("span", { class: "wall" }, cpu, sparkline(n.series.cpuPercent, "var(--s0)")),
+    // A machine that was off before this page's server started has never
+    // said what it is, so it gets the plain box and no maker's name.
+    h("span", { class: "box" + (running ? "" : " dead") }, h("em", {}, (n.deviceVendor || "").split(" ")[0]), h("i"), h("i"), h("u")),
+    h("span", { class: "feet" }),
   ];
-  const dl = el("dl", "facts");
-  for (const [k, v] of facts) {
-    if (!v) continue;
-    const row = el("div");
-    row.appendChild(el("dt", null, k));
-    row.appendChild(el("dd", k === "Internal IP" || k === "Kernel" || k === "Kubelet" ? "mono" : null, v));
-    dl.appendChild(row);
-  }
-  if (!deviceModel(n) && !n.deviceClass) {
-    const row = el("div");
-    row.appendChild(el("dt", null, "Model"));
-    const dd = el("dd", null, "unidentified device");
-    if (!n.shutdown) dd.title = annotateHint(n);
-    row.appendChild(dd);
-    dl.prepend(row);
-  }
-  return dl;
 }
 
-// Clicking the dialog's own backdrop area lands a click on the <dialog>
-// element itself, never on a child — that's what tells a real backdrop
-// click apart from a click inside the modal body.
-function initDeviceModal() {
-  const modal = document.getElementById("device-modal");
-  modal.addEventListener("click", e => { if (e.target === modal) modal.close(); });
-  document.getElementById("modal-close").addEventListener("click", () => modal.close());
+function drawDevices() {
+  const n = order.length, row = $("nodes");
+  row.style.setProperty("--wide", Math.max(1, Math.min(n, 8)));
+  row.style.setProperty("--mid", Math.max(1, n === 5 || n === 6 ? 3 : Math.min(n, 4)));
+  row.style.setProperty("--small", Math.max(1, Math.min(n, n > 4 ? 3 : 2)));
+  row.replaceChildren(...order.map(n => {
+    const trouble = deviceIssues(n)[0];
+    const state = n.shutdown ? "Off" : trouble ? trouble.short : n.deviceModel || CLASS_LABELS[n.deviceClass] || "unidentified device";
+    return h("button", { class: "dev", type: "button", "data-key": "dev/" + n.name, title: model(n) || null, "aria-haspopup": "dialog", onclick: () => openDevice(n.name) },
+      h("span", { class: "fig" }, figure(n)),
+      h("span", { class: "label" },
+        h("b", { class: "cut" }, title(n)),
+        !n.shutdown && h("span", { class: "cut num soft" }, "Mem " + fmtPct(n.memPercent) + " · " + fmtTemp(n.tempC)),
+        h("span", { class: "cut " + (trouble ? "state " + trouble.sev : "soft") }, state)));
+  }));
 }
 
-function sortedNodes(nodes) {
-  return nodes.slice().sort((a, b) => {
-    const na = a.name.match(/\d+$/), nb = b.name.match(/\d+$/);
-    if (na && nb) return Number(na[0]) - Number(nb[0]) || a.name.localeCompare(b.name);
-    if (na || nb) return na ? -1 : 1;
-    return a.name.localeCompare(b.name);
+function drawHeadline() {
+  const s = snap, fleet = s.fleet, box = $("issues");
+  if (!order.length) {
+    $("head").textContent = s.meta.degraded.length ? "The cluster is not answering" : "Waiting for the first sample";
+    $("sub").textContent = "";
+    box.replaceChildren();
+    return;
+  }
+  const issues = order.flatMap(n => deviceIssues(n).map(i => ({ ...i, open: () => openDevice(n.name) })));
+  for (const w of s.workloads) if (!w.healthy) {
+    issues.push({ sev: "critical", text: w.name + " is degraded, " + w.ready + " of " + w.desired + " ready", open: () => openWorkload(w.namespace, w.name, w.kind) });
+  }
+  issues.sort((a, z) => (z.sev === "critical") - (a.sev === "critical"));
+  const off = order.length - active.length, down = active.filter(n => !n.ready), broken = fleet.workloadsDegraded;
+  const critical = issues.filter(i => i.sev === "critical");
+  $("head").textContent =
+    down.length === 1 ? title(down[0]) + " is not responding" :
+    down.length ? count(down.length, "device") + " are not responding" :
+    broken ? count(broken, "workload") + (broken === 1 ? " needs" : " need") + " attention" :
+    critical.length ? critical[0].text :
+    issues.length ? "Everything is running, with " + count(issues.length, "thing").toLowerCase() + " to watch" :
+    off ? "Everything switched on is healthy" : "Everything is healthy";
+  $("sub").textContent = [
+    fleet.workloadsTotal - broken + " of " + fleet.workloadsTotal + " workloads ready on " + plural(active.length, "device") + ".",
+    off ? count(off, "device") + " powered off." : "",
+  ].filter(Boolean).join(" ");
+  const shown = issues.slice(0, 6);
+  box.replaceChildren(...shown.map(i => h("button", { type: "button", class: "issue " + i.sev, "data-key": "issue/" + i.text, onclick: i.open }, i.text)),
+    ...(issues.length > shown.length ? [h("span", { class: "issue" }, "and " + (issues.length - shown.length) + " more")] : []));
+}
+
+// ---------- chart ----------
+const METRICS = { cpuPercent: ["CPU", "%"], memPercent: ["Memory", "%"], tempC: ["Temperature", "°"] };
+let metric = "cpuPercent", minutes = 120, spotlight = null, hovered = null;
+
+function segmented(id, options, get, set) {
+  const draw = () => $(id).replaceChildren(...options.map(([value, text]) =>
+    h("button", { type: "button", "data-key": id + "/" + value, "aria-pressed": String(value === get()), onclick: () => { set(value); keepFocus(draw); } }, text)));
+  draw();
+}
+
+function applySpotlight() {
+  const focus = hovered || spotlight;
+  for (const el of $("chart").querySelectorAll("[data-node]")) el.style.opacity = !focus || el.dataset.node === focus ? 1 : .13;
+}
+
+function drawKey() {
+  if (spotlight && !active.some(n => n.name === spotlight)) spotlight = null;
+  $("key").replaceChildren(...active.map(n => h("button", {
+    type: "button", "data-key": "key/" + n.name, "aria-pressed": String(spotlight === n.name),
+    onclick: () => { spotlight = spotlight === n.name ? null : n.name; keepFocus(drawKey); applySpotlight(); },
+    onpointerenter: () => { hovered = n.name; applySpotlight(); },
+    onpointerleave: () => { hovered = null; applySpotlight(); },
+  }, h("i", { style: "background:" + color(n) }), title(n))));
+}
+
+function drawChart() {
+  const box = $("chart"), W = box.clientWidth, H = box.clientHeight;
+  const [name, unit] = METRICS[metric];
+  $("chart-title").textContent = name + " by device";
+  if (!snap || W < 120) return;
+  const step = snap.meta.sampleIntervalSeconds || 15;
+  const samples = Math.round(minutes * 60 / step), k = Math.max(1, Math.round(samples / 120)), len = Math.ceil(samples / k);
+  const left = 42, right = 62, top = 10, bottom = 28;
+  const lines = active.map(n => {
+    const v = ((n.series || {})[metric] || []).slice(-samples);
+    // History starts empty after a restart. Padding on the left keeps the
+    // newest sample at the right edge, where the time axis says it is.
+    return { n, v: bucket([...Array(samples - v.length).fill(null), ...v], k) };
+  });
+  const real = lines.flatMap(l => l.v.filter(has));
+  if (!real.length) { box.replaceChildren(h("p", { class: "quiet" }, "No history yet. The first points appear within a minute.")); return; }
+  const high = Math.max(1, ...real) * 1.1, gap = [5, 10, 20, 25].find(s => high / s <= 4) || 25;
+  const ceiling = unit === "%" ? Math.min(100, Math.ceil(high / gap) * gap) : Math.ceil(high / gap) * gap;
+  const x = i => left + i / (len - 1) * (W - left - right), y = v => top + (1 - v / ceiling) * (H - top - bottom);
+  const end = new Date(snap.meta.sampledAt);
+  const parts = [];
+  for (let v = 0; v <= ceiling; v += gap) parts.push(
+    g("path", { d: "M" + left + " " + y(v) + "H" + (W - right), stroke: v ? "var(--line)" : "var(--line2)" }),
+    g("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, v + unit));
+  for (let i = 0; i < 5; i += W < 560 ? 2 : 1) parts.push(
+    g("text", { x: left + i / 4 * (W - left - right), y: H - 6, "text-anchor": i === 0 ? "start" : i === 4 ? "end" : "middle" }, clock(new Date(end - (1 - i / 4) * minutes * 6e4))));
+  const ends = [];
+  for (const { n, v } of lines) {
+    parts.push(g("path", { class: "line", "data-node": n.name, d: linePath(v, x, y), fill: "none", stroke: color(n), "stroke-width": 2, "stroke-linejoin": "round", "stroke-dasharray": dash(n) || null }));
+    const last = v[v.length - 1];
+    if (has(last)) {
+      parts.push(g("circle", { class: "line", "data-node": n.name, cx: x(len - 1), cy: y(last), r: 3.5, fill: color(n) }));
+      ends.push({ n, y: y(last) });
+    }
+  }
+  // Direct labels, nudged apart so idle devices sitting on the same line
+  // stay readable.
+  ends.sort((a, b) => a.y - b.y);
+  ends.forEach((e, i) => { if (i) e.y = Math.max(e.y, ends[i - 1].y + 15); });
+  let floor = H - bottom;
+  for (const e of ends.slice().reverse()) { e.y = Math.min(e.y, floor); floor = e.y - 15; }
+  for (const e of ends) parts.push(g("text", { class: "line", "data-node": e.n.name, x: W - right + 9, y: e.y + 4 }, e.n.name.length > 7 ? e.n.name.slice(0, 6) + "…" : e.n.name));
+  const hair = g("path", { stroke: "var(--ink2)" });
+  box.replaceChildren(g("svg", { role: "img", "aria-label": name + " by device over the last " + minutes + " minutes. Now: " + lines.map(l => title(l.n) + " " + (has(l.n[metric]) ? Math.round(l.n[metric]) + unit : "no data")).join(", ") }, parts, hair));
+  applySpotlight();
+  box.onpointermove = e => {
+    const i = Math.max(0, Math.min(len - 1, Math.round((e.clientX - box.getBoundingClientRect().left - left) / (W - left - right) * (len - 1))));
+    hair.setAttribute("d", "M" + x(i) + " " + top + "V" + (H - bottom));
+    showTip(e, h("b", {}, clock(new Date(end - (len - 1 - i) * k * step * 1000))),
+      lines.slice().sort((a, b) => (has(b.v[i]) ? b.v[i] : -1) - (has(a.v[i]) ? a.v[i] : -1))
+        .map(l => h("div", {}, h("span", {}, title(l.n)), h("b", {}, has(l.v[i]) ? l.v[i].toFixed(1) + unit : "—"))));
+  };
+  box.onpointerleave = () => { hideTip(); hair.removeAttribute("d"); };
+}
+
+function showTip(e, ...kids) {
+  const t = $("tip");
+  t.replaceChildren(...kids.flat(Infinity));
+  t.hidden = false;
+  t.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8)) + "px";
+  t.style.top = Math.max(8, Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 8)) + "px";
+}
+const hideTip = () => { $("tip").hidden = true; };
+
+// ---------- capacity ----------
+function capRow(kind, name, v, shown, note, spark) {
+  const sev = level(kind, v), at = LIMITS[kind].warn;
+  return h("div", { class: "cap" },
+    h("div", {}, h("span", {}, name, sev && h("span", { class: "sev " + sev }, " " + wording(kind, sev))), h("b", { class: "num" }, shown)),
+    spark,
+    h("div", { class: "meter" }, h("i", { class: sev, style: "width:" + Math.max(0, Math.min(100, v || 0)) + "%" }), h("u", { style: "left:" + at + "%" })),
+    h("small", {}, note));
+}
+function drawCapacity() {
+  const fleet = snap.fleet;
+  const disks = active.filter(n => has(n.diskPercent)).sort((a, b) => b.diskPercent - a.diskPercent).slice(0, 2);
+  const warmest = order.find(n => n.name === fleet.hottestNode);
+  $("capacity").replaceChildren(
+    capRow("cpu", "CPU", fleet.cpuPercent, fmtPct(fleet.cpuPercent), fleet.cpuCores + " cores switched on", sparkline(fleet.series.cpuPercent, "var(--ink2)", "Cluster CPU over two hours")),
+    capRow("mem", "Memory", fleet.memPercent, fmtPct(fleet.memPercent), fmtBytes(fleet.memTotalBytes) + " across the cluster", sparkline(fleet.series.memPercent, "var(--ink2)", "Cluster memory over two hours")),
+    ...disks.map(n => capRow("disk", "Disk on " + title(n), n.diskPercent, fmtPct(n.diskPercent), fmtBytes(n.diskTotalBytes - n.diskUsedBytes) + " free")),
+    ...(warmest ? [capRow("temp", "Warmest, " + title(warmest), fleet.hottestC, fmtTemp(fleet.hottestC), "Marked line is " + LIMITS.temp.warn + "°C")] : []));
+}
+
+// ---------- pod map ----------
+const RAMP = ["light-dark(#b6d5f8, #1757ac)", "light-dark(#6aabf1, #2f7fdd)", "light-dark(#2370cd, #6bb0f5)", "light-dark(#0e3d7e, #b9d8fa)"];
+const shade = r => RAMP[r === 0 ? 0 : r < 5 ? 1 : r < 10 ? 2 : 3];
+const finished = p => p.phase === "Succeeded";
+const podState = p => p.shutdown ? "Stopped" : finished(p) ? "Finished" : p.phase;
+
+function podBlock(name, pods) {
+  const groups = new Map();
+  for (const p of pods) groups.set(p.namespace, [...(groups.get(p.namespace) || []), p]);
+  return h("div", {}, h("h3", {}, name, h("span", {}, plural(pods.length, "pod"))),
+    [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([ns, list]) =>
+      h("div", { class: "ns" },
+        h("button", { type: "button", class: "cut", title: ns, "data-key": "map/" + name + "/" + ns, onclick: () => openNamespace(ns) }, ns),
+        h("div", { class: "pods" }, list.map(p => h("button", {
+          type: "button", class: "pod" + (!p.healthy ? " bad" : p.shutdown || finished(p) ? " off" : ""), style: "--c:" + shade(p.restarts),
+          "data-key": "pod/" + p.namespace + "/" + p.name, "aria-label": p.name + ", " + podState(p) + ", " + plural(p.restarts, "restart"),
+          onclick: () => { hideTip(); p.workload ? openWorkload(p.namespace, p.workload) : openNamespace(p.namespace); },
+          onpointermove: e => showTip(e, h("b", {}, p.name), h("div", {}, podState(p) + ", " + plural(p.restarts, "restart"))),
+          onpointerleave: hideTip,
+        }, !p.healthy && "!"))))));
+}
+function drawMap() {
+  const known = new Set(active.map(n => n.name));
+  const live = snap.pods.filter(p => known.has(p.node) && !p.shutdown);
+  const rest = snap.pods.filter(p => !known.has(p.node) || p.shutdown);
+  $("map").replaceChildren(...active.map(n => podBlock(title(n), live.filter(p => p.node === n.name))),
+    ...(rest.length ? [podBlock("Stopped or not placed", rest)] : []));
+}
+
+// ---------- workloads ----------
+let scope = "all", sortBy = "restarts", sortDir = -1, showAll = false;
+const isSystem = w => /^(kube-|longhorn-system$|cattle-)/.test(w.namespace);
+const podsOf = w => snap.pods.filter(p => p.namespace === w.namespace && p.workload === w.name);
+
+function pips(w) {
+  const cells = Math.min(w.desired, 10);
+  return h("span", { class: "pips", "aria-hidden": "true" }, Array.from({ length: cells }, (_, i) =>
+    h("i", { class: i < w.ready ? "" : i < w.ready + w.shutdown ? "off" : "x" })));
+}
+function drawWorkloads() {
+  const q = $("filter").value.trim().toLowerCase();
+  const most = Math.max(1, ...snap.workloads.map(w => w.restarts));
+  const list = snap.workloads
+    .filter(w => (scope === "all" || isSystem(w) === (scope === "system")) && (w.namespace + "/" + w.name).toLowerCase().includes(q))
+    .sort((a, b) => a.healthy - b.healthy || (sortBy === "restarts" ? a.restarts - b.restarts : a[sortBy].localeCompare(b[sortBy])) * sortDir || a.name.localeCompare(b.name));
+  for (const th of $("sorts").querySelectorAll("[data-sort]")) {
+    if (th.dataset.sort === sortBy) th.setAttribute("aria-sort", sortDir > 0 ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  }
+  $("more").hidden = showAll || list.length <= 12;
+  $("more").textContent = "Show all " + list.length;
+  $("rows").replaceChildren(...(showAll ? list : list.slice(0, 12)).map(w => {
+    const where = [...new Set(podsOf(w).filter(p => !p.shutdown && p.node).map(p => p.node))].sort();
+    return h("tr", { "data-row": true, onclick: () => openWorkload(w.namespace, w.name, w.kind) },
+      h("td", {}, h("button", { type: "button", "data-key": "wl/" + w.kind + "/" + w.namespace + "/" + w.name, "aria-haspopup": "dialog" }, w.name), !w.healthy && h("span", { class: "sev critical" }, " degraded")),
+      h("td", { class: "hide quiet" }, w.namespace),
+      h("td", { class: "num", style: "white-space:nowrap" }, pips(w), w.ready + " of " + w.desired),
+      h("td", { class: "hide quiet" }, where.join(", ") || "—"),
+      h("td", { class: "num" }, h("div", { class: "bars" }, h("i", { class: "hide", style: "width:" + w.restarts / most * 90 + "px" }), w.restarts)));
+  }), ...(list.length ? [] : [h("tr", {}, h("td", { colspan: 5, class: "quiet" }, "No workload matches that."))]));
+}
+
+function drawEvents() {
+  $("events").replaceChildren(...(snap.events.length ? snap.events.map(e => h("li", {},
+    h("div", {}, h("b", {}, e.reason), " " + e.namespace + "/" + e.object, e.count > 1 && h("span", { class: "quiet" }, " ×" + e.count), h("small", {}, e.message)),
+    h("span", {}, since(e.at) + " ago"))) : [h("li", {}, h("div", { class: "quiet" }, "None. The cluster has been quiet for the last hour."))]));
+}
+
+// ---------- drawer ----------
+// The open drawer is remembered as a function, so a refresh updates it in
+// place instead of leaving old numbers on screen.
+let drawerView = null;
+function openDrawer(view) {
+  drawerView = view;
+  drawDrawer();
+  $("drawer").scrollTop = 0;
+  if (!$("drawer").open) $("drawer").showModal();
+}
+function drawDrawer() {
+  const content = drawerView && drawerView();
+  if (!content) return;
+  $("drawer-body").replaceChildren(...[
+    h("div", { class: "title" }, h("div", {}, h("h2", { id: "drawer-title" }, content.title), h("span", { class: "quiet" }, content.sub)),
+      h("button", { type: "button", class: "close", "aria-label": "Close", "data-key": "close", onclick: () => $("drawer").close() }, "×")),
+    content.body].flat(Infinity).filter(x => has(x) && x !== false && x !== ""));
+}
+const facts = rows => h("dl", { class: "facts" }, rows.filter(([, v]) => has(v) && v !== "" && v !== "—").map(([k, v]) => [h("dt", {}, k), h("dd", { class: "num" }, v)]));
+const item = (name, note, right, sev, open, key) => h("li", {},
+  h("div", {}, open ? h("button", { type: "button", "data-key": "item/" + key, onclick: open }, name) : name, note && h("small", {}, note)),
+  h("span", { class: sev ? "sev " + sev : null }, right));
+const list = (heading, items, none) => (items.length || none) && [h("h3", {}, heading + (items.length ? " (" + items.length + ")" : "")),
+  items.length ? h("ul", { class: "items" }, items) : h("p", { class: "quiet" }, none)];
+const podItem = p => item(p.name, [p.namespace, p.node, plural(p.restarts, "restart"), "started " + since(p.createdAt) + " ago"].filter(Boolean).join(" · "), podState(p), p.healthy ? "" : "critical");
+
+function trend(name, values, now, stroke) {
+  const line = sparkline(values, stroke, name + " over two hours");
+  return line && h("div", { class: "trend" }, h("span", { class: "quiet" }, name), line, h("b", { class: "num" }, now));
+}
+
+function openDevice(name) {
+  openDrawer(() => {
+    const n = snap.nodes.find(x => x.name === name);
+    if (!n) return null;
+    const pods = snap.pods.filter(p => p.node === n.name), b = n.battery, series = n.series || {};
+    const owners = new Set(pods.map(p => p.namespace + "/" + p.workload));
+    const status = n.shutdown ? "Powered off, as planned" : n.ready ? "Ready" : "NotReady";
+    const unknown = !model(n) && !n.deviceClass;
+    return {
+      title: title(n),
+      sub: [n.displayName && n.name, status, n.controlPlane && "control plane", n.cordoned && !n.shutdown && "cordoned"].filter(Boolean).join(" · "),
+      body: [
+        h("div", { class: "issues" }, deviceIssues(n).map(i => h("span", { class: "issue " + i.sev }, i.text))),
+        !n.shutdown && h("div", { style: "margin-top:14px" },
+          trend("CPU", series.cpuPercent, fmtPct(n.cpuPercent), color(n)), trend("Memory", series.memPercent, fmtPct(n.memPercent), color(n)),
+          trend("Temperature", series.tempC, fmtTemp(n.tempC), color(n)), trend("Battery", series.batteryPercent, fmtPct(b && b.percent), color(n))),
+        facts([
+          ["Model", unknown ? "unidentified device" : model(n)], ["Type", CLASS_LABELS[n.deviceClass] || n.deviceClass],
+          ["Processor", n.cpuModel], ["CPU", n.cpuCores ? plural(n.cpuCores, "core") + (has(n.load1) ? ", load " + n.load1.toFixed(2) : "") : ""],
+          ["Memory", n.memTotalBytes ? (has(n.memUsedBytes) ? fmtBytes(n.memUsedBytes) + " of " : "") + fmtBytes(n.memTotalBytes) + " RAM" : ""],
+          ["Disk", has(n.diskTotalBytes) ? fmtBytes(n.diskUsedBytes) + " of " + fmtBytes(n.diskTotalBytes) + ", " + fmtPct(n.diskPercent) : ""],
+          ["Battery", b && has(b.percent) ? fmtPct(b.percent) + (b.status === "Discharging" ? ", on battery" : b.acOnline ? ", plugged in" : "") : ""],
+          ["Uptime", fmtSpan(n.uptimeSeconds)], ["In the cluster", since(n.joinedAt)], ["Address", n.internalIP],
+          ["System", n.osImage], ["Kernel", n.kernelVersion], ["Architecture", n.architecture], ["Kubelet", n.kubeletVersion],
+        ]),
+        unknown && !n.shutdown && [h("h3", {}, "Name this device"), h("p", { class: "quiet" }, "Its firmware does not say what it is. You can:"),
+          h("code", {}, "kubectl annotate node " + n.name + ' k3s-dash/model="…" k3s-dash/type=laptop')],
+        list("Workloads", snap.workloads.filter(w => owners.has(w.namespace + "/" + w.name)).map(w =>
+          item(w.name, w.namespace + " · " + w.kind, w.ready + " of " + w.desired, w.healthy ? "" : "critical", () => openWorkload(w.namespace, w.name, w.kind), w.kind + "/" + w.namespace + "/" + w.name))),
+        list("Pods", pods.map(podItem), "Nothing is running here."),
+      ],
+    };
   });
 }
 
-function fleetKPIs(fleet) {
-  const series = fleet.series || {};
-  const cards = [];
-  const cpuSev = level(fleet.cpuPercent, ...THRESHOLDS.cpu);
-  cards.push(kpiCard("cpu", {}, "CPU", fmtPct(fleet.cpuPercent), {
-    severity: cpuSev, word: cpuSev === "critical" ? "saturated" : "busy",
-    viz: sparkline(series.cpuPercent, "Cluster CPU", "%", { min: 0, max: 100, width: 150 }),
-    note: fleet.cpuCores ? fleet.cpuCores + " cores total" : "",
-  }));
-
-  const memSev = level(fleet.memPercent, ...THRESHOLDS.mem);
-  cards.push(kpiCard("memory", {}, "Memory", fmtPct(fleet.memPercent), {
-    severity: memSev, word: memSev === "critical" ? "near limit" : "high",
-    viz: sparkline(series.memPercent, "Cluster memory", "%", { min: 0, max: 100, width: 150 }),
-    note: fleet.memTotalBytes ? fmtBytes(fleet.memTotalBytes) + " total" : "",
-  }));
-
-  const diskSev = level(fleet.diskPercent, ...THRESHOLDS.disk);
-  cards.push(kpiCard("disk", {}, "Disk", fmtPct(fleet.diskPercent), {
-    severity: diskSev, word: diskSev === "critical" ? "almost full" : "filling",
-    viz: sparkline(series.diskPercent, "Cluster disk", "%", { min: 0, max: 100, width: 150 }),
-  }));
-
-  const tempSev = level(fleet.hottestC, ...THRESHOLDS.temp);
-  cards.push(kpiCard("temp", { circle: [10, 13, 3] }, "Hottest", fmtTemp(fleet.hottestC), {
-    severity: tempSev, word: tempSev === "critical" ? "overheating" : "hot",
-    viz: sparkline(series.tempC, "Hottest device", "°C", { width: 150 }),
-    note: fleet.hottestNode || "",
-  }));
-
-  cards.push(kpiCard("power", { fill: true }, "Power", has(fleet.onBattery) ? fleet.onBattery + " on battery" : "—", {
-    severity: fleet.onBattery ? "warning" : "", word: "on battery", wordInValue: true,
-    note: "Reported batteries",
-  }));
-
-  cards.push(kpiCard("workloads", {}, "Workloads", fleet.workloadsDegraded
-    ? fleet.workloadsDegraded + " of " + fleet.workloadsTotal
-    : "all healthy", {
-    severity: fleet.workloadsDegraded ? "critical" : "", word: "degraded",
-    note: fleet.pods + (fleet.pods === 1 ? " pod" : " pods") + " · " +
-      fleet.workloadsTotal + (fleet.workloadsTotal === 1 ? " workload" : " workloads"),
-  }));
-
-  return cards;
+function openWorkload(namespace, name, kind) {
+  openDrawer(() => {
+    const w = snap.workloads.find(x => x.namespace === namespace && x.name === name && (!kind || x.kind === kind));
+    if (!w) return null;
+    return {
+      title: w.name, sub: w.kind + " in " + w.namespace + (w.healthy ? "" : " · degraded"),
+      body: [
+        facts([["Ready", w.ready + " of " + w.desired], ["Shut down", w.shutdown ? w.shutdown + " with their device" : ""], ["Restarts", String(w.restarts)]]),
+        list("Pods", podsOf(w).map(podItem), "No pods."),
+        h("h3", {}, "Namespace"), h("ul", { class: "items" }, item(w.namespace, "", "", "", () => openNamespace(w.namespace), "ns")),
+      ],
+    };
+  });
 }
 
-// "4m ago" for an event — coarser than a pod's age on purpose, since the
-// warnings panel only ever covers the last hour.
-function fmtAgo(iso) {
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (isNaN(s) || String(iso).startsWith("0001")) return "";
-  if (s < 60) return "just now";
-  if (s < 3600) return Math.floor(s / 60) + "m ago";
-  return Math.floor(s / 3600) + "h ago";
+// Quota keys carry their unit in the name; the API has no separate field.
+function fmtQuota(resource, v) {
+  if (resource.includes("cpu")) return (v % 1 ? v.toFixed(2) : v) + " cores";
+  if (resource.includes("memory") || resource.includes("storage")) return fmtBytes(v);
+  return String(Math.round(v));
+}
+const pairs = m => Object.entries(m || {}).map(([k, v]) => k + " " + v).join(", ");
+
+function openNamespace(name) {
+  openDrawer(() => {
+    const ns = snap.namespaces.find(x => x.name === name);
+    if (!ns) return null;
+    return {
+      title: ns.name, sub: "Namespace, " + ns.phase.toLowerCase(),
+      body: [
+        facts([["Pods", String(ns.podCount)], ["Workloads", ns.workloadCount ? ns.workloadCount - ns.unhealthyWorkloads + " of " + ns.workloadCount + " healthy" : "None"], ["Created", since(ns.createdAt) + " ago"]]),
+        list("Quota", ns.quota.map(q => item(q.resource, fmtQuota(q.resource, q.used) + " of " + fmtQuota(q.resource, q.hard), fmtPct(q.percent), q.percent >= 95 ? "critical" : q.percent >= 80 ? "warning" : ""))),
+        list("Limits", ns.limitRanges.map(l => item(l.type, [["default", l.default], ["request", l.defaultRequest], ["min", l.min], ["max", l.max]].filter(([, m]) => pairs(m)).map(([k, m]) => k + " " + pairs(m)).join(" · "), ""))),
+        list("Workloads", snap.workloads.filter(w => w.namespace === name).map(w => item(w.name, w.kind, w.ready + " of " + w.desired, w.healthy ? "" : "critical", () => openWorkload(w.namespace, w.name, w.kind), w.kind + "/" + w.name))),
+        list("Volumes", ns.pvcs.map(v => item(v.name, [v.storageClass, fmtBytes(v.capacityBytes), (v.accessModes || []).join(", ")].filter(Boolean).join(" · "), v.phase, v.bound ? "" : "critical"))),
+        list("Services", ns.services.map(v => item(v.name, [v.clusterIP, (v.ports || []).map(p => p.port + "/" + p.protocol).join(", ")].filter(Boolean).join(" · "), v.type))),
+        list("Pods", snap.pods.filter(p => p.namespace === name).map(podItem), "No pods."),
+      ],
+    };
+  });
 }
 
-function alertCard(e) {
-  const li = el("li", "alert");
-  const iconWrap = el("div", "alert-icon");
-  iconWrap.appendChild(icon("alert"));
-  li.appendChild(iconWrap);
-  const body = el("div", "alert-body");
-  const head = el("div", "alert-head");
-  head.appendChild(el("strong", null, e.reason));
-  head.appendChild(el("span", "obj", e.namespace + "/" + e.object));
-  if (e.count > 1) head.appendChild(el("span", "count", "×" + e.count));
-  const when = fmtAgo(e.at);
-  if (when) head.appendChild(el("span", "when", when));
-  body.appendChild(head);
-  body.appendChild(el("div", "msg", e.message));
-  li.appendChild(body);
-  return li;
+// ---------- search ----------
+let hits = [], cursor = 0;
+function drawHits() {
+  const q = $("query").value.trim().toLowerCase();
+  const all = snap ? [
+    ...order.map(n => [title(n), "Device" + (n.displayName ? " " + n.name : ""), () => openDevice(n.name)]),
+    ...snap.workloads.map(w => [w.name, w.kind + " in " + w.namespace, () => openWorkload(w.namespace, w.name, w.kind)]),
+    ...snap.namespaces.map(n => [n.name, "Namespace", () => openNamespace(n.name)]),
+  ] : [];
+  hits = all.filter(a => (a[0] + " " + a[1]).toLowerCase().includes(q)).slice(0, 40);
+  cursor = Math.max(0, Math.min(cursor, hits.length - 1));
+  $("hits").replaceChildren(...(hits.length ? hits.map((a, i) => h("button", { type: "button", role: "option", tabindex: -1, "aria-selected": String(i === cursor), onclick: () => choose(i) }, h("span", {}, a[0]), h("span", { class: "quiet" }, a[1])))
+    : [h("p", { class: "quiet" }, "Nothing by that name.")]));
+  const on = $("hits").children[cursor];
+  if (on) on.scrollIntoView({ block: "nearest" });
+}
+function choose(i) { if (hits[i]) { $("palette").close(); hits[i][2](); } }
+function openPalette() {
+  $("query").value = ""; cursor = 0; drawHits();
+  if (!$("palette").open) $("palette").showModal();
 }
 
-// An empty table still needs one full-width row, or the header floats
-// over nothing and reads as a rendering bug.
-function emptyRow(cols, text) {
-  const tr = el("tr");
-  const c = td("empty", text);
-  c.colSpan = cols;
-  tr.appendChild(c);
-  return tr;
-}
-
-function renderDevices(s) {
-  const nodes = sortedNodes(s.nodes);
-  const active = nodes.filter(n => !n.shutdown);
-  const parked = nodes.filter(n => n.shutdown);
-  const down = active.filter(n => !n.ready).length;
-  const count = s.fleet.runningAgents;
-  document.getElementById("agents").textContent = !has(count)
-    ? "Agent count unavailable" : count + (count === 1 ? " agent pod running" : " agent pods running");
-  const status = document.getElementById("readiness");
-  status.classList.toggle("issue", down > 0);
-  status.textContent = s.fleet.devices
-    ? [s.fleet.ready + " ready", down && down + " not ready", parked.length && parked.length + " shut down"].filter(Boolean).join("  ·  ")
-    : "No devices reported";
-
-  function deviceButton(n, cls, state) {
-    const btn = el("button", cls, n.name);
-    btn.title = (n.displayName || n.name) + " · " + state;
-    btn.setAttribute("aria-label", n.name + " · " + state + " · View details");
-    btn.onclick = () => openDeviceModal(n, s);
-    return btn;
-  }
-  document.getElementById("topology").replaceChildren(...[...active, ...parked].map(n =>
-    deviceButton(n, "port " + (n.shutdown ? "" : n.ready ? "online" : "down"),
-      n.shutdown ? "Shut down" : n.ready ? "Ready" : "NotReady")));
-  const cards = active.map(n => nodeCard(n, s));
-  if (parked.length) {
-    const row = el("div", "parked");
-    row.append(icon("power"), el("strong", null, "Planned shutdown"),
-      ...parked.map(n => deviceButton(n, "", "Shut down")));
-    cards.push(row);
-  }
-  const grid = document.getElementById("nodes");
-  grid.classList.toggle("pair", active.length === 2);
-  grid.replaceChildren(...cards);
-  document.getElementById("devices-count").textContent = String(nodes.length);
-}
-
-function render(s) {
-  lastSnapshot = s;
-  document.getElementById("kpis").replaceChildren(...fleetKPIs(s.fleet));
-
-  renderDevices(s);
-  if (room) room.update(s);
-
-  document.getElementById("namespaces-count").textContent = String(s.namespaces.length);
-  const namespacesList = document.getElementById("namespaces");
-  if (s.namespaces.length) {
-    namespacesList.replaceChildren(...s.namespaces.map(namespaceRow));
-  } else {
-    namespacesList.replaceChildren(emptyRow(4, "No namespaces reported."));
-  }
-
-  document.getElementById("workloads-count").textContent = String(s.workloads.length);
-  const workloadsList = document.getElementById("workloads");
-  if (s.workloads.length) {
-    workloadsList.replaceChildren(...s.workloads.map(workloadRow));
-  } else {
-    workloadsList.replaceChildren(emptyRow(6, "No workloads reported."));
-  }
-
-  document.getElementById("events-count").textContent = s.events.length ? String(s.events.length) : "";
-  const events = document.getElementById("events");
-  if (s.events.length) {
-    events.replaceChildren(...s.events.map(alertCard));
-  } else {
-    const empty = el("li", "empty ok");
-    empty.appendChild(icon("check"));
-    empty.appendChild(el("span", null, "No warnings in the last hour."));
-    events.replaceChildren(empty);
-  }
-
-  const banner = document.getElementById("degraded");
-  const notes = [];
-  if (s.meta.degraded && s.meta.degraded.length) {
-    notes.push("Not reporting: " + s.meta.degraded.join(", ") + ".");
-  }
-
-  const sampled = new Date(s.meta.sampledAt);
-  const age = Math.round((Date.now() - sampled.getTime()) / 1000);
-  const first = isNaN(age) || String(s.meta.sampledAt).startsWith("0001");
-  document.getElementById("stamp").textContent = first
-    ? "Waiting for the first sample…"
-    : "Updated " + (age < 60 ? age + "s" : Math.round(age / 60) + "m") + " ago";
-
-  // A snapshot older than four intervals means the sample loop is stuck or
-  // the API server is unreachable. What is on screen is then history, not
-  // status, and the page has to say so.
-  const maxAge = 4 * (s.meta.sampleIntervalSeconds || 15);
-  const stale = !first && age > maxAge;
-  document.getElementById("live").classList.toggle("stale", stale || first);
-  if (stale) {
-    notes.push("Stale: last successful sample was " +
-      (age < 120 ? age + "s" : Math.round(age / 60) + "m") +
-      " ago, so these numbers may no longer be current.");
-  }
-
-  if (notes.length) {
-    banner.replaceChildren(icon("alert"), el("span", null, notes.join(" ")));
-    banner.classList.add("on");
-  } else {
-    banner.classList.remove("on");
-  }
-}
-
-// Density is a viewing preference, so it lives in the browser rather than in
-// the cluster. Storage can throw in a private window, and a dashboard that
-// fails to render because it could not remember a layout choice would be a
-// poor trade.
-const DENSITY_KEY = "k3s-dash.density";
-
-function applyDensity(mode) {
-  const detailed = mode === "detailed";
-  document.body.classList.toggle("detailed", detailed);
-  document.getElementById("density-compact").setAttribute("aria-pressed", String(!detailed));
-  document.getElementById("density-detailed").setAttribute("aria-pressed", String(detailed));
-  try { localStorage.setItem(DENSITY_KEY, mode); } catch (err) { /* not fatal */ }
-}
-
-function initDensity() {
-  let saved = "compact";
-  try { saved = localStorage.getItem(DENSITY_KEY) || "compact"; } catch (err) { /* not fatal */ }
-  applyDensity(saved);
-  document.getElementById("density-compact").addEventListener("click", () => applyDensity("compact"));
-  document.getElementById("density-detailed").addEventListener("click", () => applyDensity("detailed"));
-}
-
-// Theme is also a viewing preference: "Auto" removes the override and lets
-// prefers-color-scheme decide, matching the two dark-mode CSS scopes this
-// page has always shipped. Badge colours are theme-invariant, but the
-// sparkline stroke reads off CSS vars, so a re-render on toggle is what
-// makes the switch feel instant rather than waiting for the next poll.
-const THEME_KEY = "k3s-dash.theme";
-
-function applyTheme(mode) {
-  if (mode === "light" || mode === "dark") document.documentElement.setAttribute("data-theme", mode);
-  else document.documentElement.removeAttribute("data-theme");
-  for (const m of ["auto", "light", "dark"]) {
-    document.getElementById("theme-" + m).setAttribute("aria-pressed", String(m === mode));
-  }
-  try { localStorage.setItem(THEME_KEY, mode); } catch (err) { /* not fatal */ }
-  if (room) room.setDark(isDark());
-  if (lastSnapshot) render(lastSnapshot);
-}
-
-function initTheme() {
-  let saved = "auto";
-  try { saved = localStorage.getItem(THEME_KEY) || "auto"; } catch (err) { /* not fatal */ }
-  applyTheme(saved);
-  document.getElementById("theme-auto").addEventListener("click", () => applyTheme("auto"));
-  document.getElementById("theme-light").addEventListener("click", () => applyTheme("light"));
-  document.getElementById("theme-dark").addEventListener("click", () => applyTheme("dark"));
-}
-
-// The 3D room is optional and lazy: three.js (~700 KB) is only fetched the
-// first time someone asks for it, and any failure leaves the cards in place.
+// ---------- 3D room ----------
+// Optional and lazy: three.js is only fetched the first time someone asks
+// for the room, and any failure leaves the shelf in place.
 const VIEW_KEY = "k3s-dash.view";
-let room = null;
-let roomLoading = false;
-
+let room = null, roomLoading = false;
 function webglAvailable() {
   try { return !!document.createElement("canvas").getContext("webgl2"); } catch (err) { return false; }
 }
-
-// The room follows the page theme: daylight normally, lights-out in dark mode.
 function isDark() {
   const t = document.documentElement.getAttribute("data-theme");
-  if (t === "dark") return true;
-  if (t === "light") return false;
-  return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 }
-
-function roomMessage(text) { document.getElementById("room3d-msg").textContent = text || ""; }
+const roomMessage = text => { $("room3d-msg").textContent = text || ""; };
 
 async function setView(v) {
   const want3d = v === "3d";
   if (want3d && roomLoading) return;
-  document.getElementById("view-cards").setAttribute("aria-pressed", String(!want3d));
-  document.getElementById("view-3d").setAttribute("aria-pressed", String(want3d));
-  document.getElementById("nodes").hidden = want3d;
-  document.getElementById("room3d").hidden = !want3d;
-  document.getElementById("devices-hint").textContent = want3d
-    ? "Drag to orbit · scroll to zoom · click a device, or use ‹ › to step through them"
-    : "Click a device for details";
+  $("view-cards").setAttribute("aria-pressed", String(!want3d));
+  $("view-3d").setAttribute("aria-pressed", String(want3d));
+  $("shelf").hidden = want3d;
+  $("room3d").hidden = !want3d;
   try { localStorage.setItem(VIEW_KEY, v); } catch (err) { /* not fatal */ }
   if (!want3d) { if (room) room.setVisible(false); return; }
-  if (room) { room.setVisible(true); return; }
+  if (room) { room.setVisible(true); if (snap) room.update(snap); return; }
   roomLoading = true;
   roomMessage("Loading the 3D room…");
   try {
     const mod = await import("/static/room3d.js?v=0.22.0");
-    room = mod.mount(document.getElementById("room3d"), {
-      dark: isDark(),
-      onDetails(name) {
-        const n = lastSnapshot && lastSnapshot.nodes.find(x => x.name === name);
-        if (n) openDeviceModal(n, lastSnapshot);
-      },
-      onError(msg) { roomMessage(msg); },
-    });
+    room = mod.mount($("room3d"), { dark: isDark(), onDetails: openDevice, onError: roomMessage });
     roomMessage("");
-    if (lastSnapshot) room.update(lastSnapshot);
+    if (snap) room.update(snap);
+    if ($("room3d").hidden) room.setVisible(false);
   } catch (err) {
     room = null;
-    roomMessage("The 3D room could not be loaded. The card view is unaffected.");
+    roomMessage("The 3D room could not be loaded. The shelf still works.");
     console.error("3D room:", err);
-  } finally {
-    roomLoading = false;
-  }
+  } finally { roomLoading = false; }
 }
 
-function initView() {
-  const btn3d = document.getElementById("view-3d");
-  if (!webglAvailable()) {
-    btn3d.disabled = true;
-    btn3d.title = "This browser or device does not support WebGL";
-  } else {
-    btn3d.addEventListener("click", () => setView("3d"));
-    let saved = "cards";
-    try { saved = localStorage.getItem(VIEW_KEY) || "cards"; } catch (err) { /* not fatal */ }
-    if (saved === "3d") setView("3d");
-  }
-  document.getElementById("view-cards").addEventListener("click", () => setView("cards"));
-  if (typeof matchMedia === "function") {
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (room) room.setDark(isDark()); });
-  }
+// ---------- theme ----------
+const THEME_KEY = "k3s-dash.theme";
+function applyTheme(mode) {
+  if (mode === "light" || mode === "dark") document.documentElement.setAttribute("data-theme", mode);
+  else document.documentElement.removeAttribute("data-theme");
+  for (const m of ["auto", "light", "dark"]) $("theme-" + m).setAttribute("aria-pressed", String(m === mode));
+  try { localStorage.setItem(THEME_KEY, mode); } catch (err) { /* not fatal */ }
+  if (room) room.setDark(isDark());
 }
 
+// ---------- refresh ----------
+// Off machines go last; the control plane leads; then by number, so wk10
+// follows wk9.
+const byName = (a, b) => a.shutdown - b.shutdown || b.controlPlane - a.controlPlane || a.name.localeCompare(b.name, undefined, { numeric: true });
+
+function render(s) {
+  snap = s;
+  order = s.nodes.slice().sort(byName);
+  active = order.filter(n => !n.shutdown);
+  // By name alone, so a device keeps its colour when another one turns off.
+  palette = s.nodes.map(n => n.name).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  keepFocus(() => {
+    drawHeadline(); drawDevices(); drawKey(); drawChart(); drawCapacity(); drawMap(); drawWorkloads(); drawEvents();
+    if ($("drawer").open) drawDrawer();
+  });
+  $("n-pods").textContent = s.pods.length;
+  $("n-workloads").textContent = s.workloads.length;
+  $("n-warnings").textContent = s.events.length || "";
+  if (room && !$("room3d").hidden) room.update(s);
+}
+
+let reachable = true;
+function drawStatus() {
+  const notes = [];
+  let stamp = "Connecting…", stale = true;
+  if (snap) {
+    const age = Math.max(0, Math.round((Date.now() - new Date(snap.meta.sampledAt)) / 1000));
+    const first = String(snap.meta.sampledAt).startsWith("0001");
+    // Older than four samples means the sample loop is stuck: what is on
+    // screen is then history, not status, and the page has to say so.
+    stale = first || age > 4 * (snap.meta.sampleIntervalSeconds || 15);
+    stamp = first ? "Waiting for data" : "Updated " + (age < 60 ? age + " s" : fmtSpan(age)) + " ago";
+    if (snap.meta.degraded.length) notes.push("Not reporting: " + snap.meta.degraded.join(", ") + ".");
+    if (stale && !first) notes.push("These readings are " + (age < 120 ? age + " s" : fmtSpan(age)) + " old and may no longer be current.");
+  }
+  if (!reachable) { stamp = "Dashboard unreachable, retrying"; stale = true; }
+  $("stamp").textContent = stamp;
+  $("live").classList.toggle("stale", stale);
+  const banner = $("degraded"), text = notes.join(" ");
+  if (banner.textContent !== text) banner.textContent = text;
+  banner.hidden = !text;
+}
+
+// The cluster is sampled every 15 s, so asking more often only repeats the
+// same answer. A hidden tab asks nothing at all.
+let etag = "", timer = 0, busy = false;
 async function tick() {
-  const main = document.getElementById("main");
+  if (busy) return;
+  busy = true;
+  clearTimeout(timer);
+  let wait = 5;
   try {
-    const r = await fetch("/api/state", { cache: "no-store" });
-    if (!r.ok) throw new Error(r.status);
-    render(await r.json());
-    main.classList.remove("stale");
+    const r = await fetch("/api/state", { cache: "no-store", headers: etag ? { "If-None-Match": etag } : {}, signal: AbortSignal.timeout(10000) });
+    if (r.status !== 304) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const s = await r.json();
+      render(s);
+      etag = r.headers.get("ETag") || "";
+    }
+    reachable = true;
+    if (order.length) wait = snap.meta.sampleIntervalSeconds || 15;
   } catch (err) {
-    // Hold the previous render rather than blanking the page.
-    main.classList.add("stale");
-    document.getElementById("stamp").textContent = "Dashboard unreachable, retrying…";
-    document.getElementById("live").classList.add("stale");
+    reachable = false; // the last render stays on screen
+    console.error("refresh:", err);
   }
+  busy = false;
+  drawStatus();
+  if (!document.hidden) timer = setTimeout(tick, wait * 1000);
 }
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(timer); else tick(); });
+setInterval(() => { if (!document.hidden) drawStatus(); }, 5000);
 
-document.getElementById("logo").appendChild(logoMark());
-for (const id of ["modal-close", "namespace-modal-close"]) {
-  document.getElementById(id).appendChild(icon("close", { size: 18 }));
-}
-initDensity();
-initTheme();
-initDeviceModal();
-initNamespaceModal();
-initView();
+// ---------- wiring ----------
+let theme = "auto", view = "cards";
+try { theme = localStorage.getItem(THEME_KEY) || "auto"; view = localStorage.getItem(VIEW_KEY) || "cards"; } catch (err) { /* not fatal */ }
+applyTheme(theme);
+for (const m of ["auto", "light", "dark"]) $("theme-" + m).onclick = () => applyTheme(m);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (room) room.setDark(isDark()); });
+
+$("view-cards").onclick = () => setView("cards");
+$("view-3d").onclick = () => setView("3d");
+if (!webglAvailable()) { $("view-3d").disabled = true; $("view-3d").title = "This browser or device does not support WebGL"; }
+else if (view === "3d") setView("3d");
+
+segmented("metric", Object.entries(METRICS).map(([k, v]) => [k, v[0]]), () => metric, v => { metric = v; drawChart(); });
+segmented("range", [[30, "30 min"], [60, "1 h"], [120, "2 h"]], () => minutes, v => { minutes = v; drawChart(); });
+segmented("scope", [["all", "All"], ["apps", "Apps"], ["system", "System"]], () => scope, v => { scope = v; if (snap) drawWorkloads(); });
+new ResizeObserver(drawChart).observe($("chart"));
+$("ramp").replaceChildren(h("span", {}, "Restarts"), ...["None", "1 to 4", "5 to 9", "10 or more"].map((t, i) => h("span", {}, h("i", { style: "background:" + RAMP[i] }), t)));
+
+$("filter").oninput = () => { if (snap) drawWorkloads(); };
+$("more").onclick = () => { showAll = true; drawWorkloads(); };
+$("sorts").onclick = e => {
+  const th = e.target.closest("button") && e.target.closest("[data-sort]");
+  if (!th || !snap) return;
+  sortDir = th.dataset.sort === sortBy ? -sortDir : th.dataset.sort === "restarts" ? -1 : 1;
+  sortBy = th.dataset.sort;
+  drawWorkloads();
+};
+
+// A click on the backdrop lands on the <dialog> itself, never on a child.
+for (const id of ["drawer", "palette"]) $(id).addEventListener("click", e => { if (e.target === $(id)) $(id).close(); });
+$("find").onclick = openPalette;
+$("query").oninput = () => { cursor = 0; drawHits(); };
+$("query").onkeydown = e => {
+  const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (by) { e.preventDefault(); cursor += by; drawHits(); }
+  if (e.key === "Enter") { e.preventDefault(); choose(cursor); }
+};
+addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
+});
+
+const links = [...document.querySelectorAll("nav a")];
+const watcher = new IntersectionObserver(entries => {
+  for (const entry of entries) if (entry.isIntersecting) for (const a of links) {
+    if (a.hash === "#" + entry.target.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+  }
+}, { rootMargin: "-20% 0px -70% 0px" });
+for (const a of links) watcher.observe(document.querySelector(a.hash));
+
 tick();
-setInterval(tick, 5000);
 </script>
 </body>
 </html>

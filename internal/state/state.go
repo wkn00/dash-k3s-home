@@ -6,6 +6,7 @@
 package state
 
 import (
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -33,6 +34,7 @@ type Node struct {
 	Name           string                `json:"name"`
 	DisplayName    *string               `json:"displayName"`
 	Ready          bool                  `json:"ready"`
+	Cordoned       bool                  `json:"cordoned"`
 	ControlPlane   bool                  `json:"controlPlane"`
 	DeviceVendor   *string               `json:"deviceVendor"`
 	DeviceModel    *string               `json:"deviceModel"`
@@ -183,6 +185,17 @@ func ratio(used, capacity float64) *float64 {
 	return &v
 }
 
+// tenth rounds a reading for the history buffers. The history is most of
+// the payload and only ever becomes a chart, where a twelfth decimal is
+// bytes on the wire and nothing on the screen. Null stays null.
+func tenth(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	r := math.Round(*v*10) / 10
+	return &r
+}
+
 func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapshot {
 	snap := Snapshot{
 		Nodes:      make([]Node, 0, len(raw.Nodes)),
@@ -211,6 +224,7 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 		n := Node{
 			Name:           kn.Name,
 			Ready:          kn.Ready,
+			Cordoned:       kn.Cordoned,
 			Shutdown:       kn.Shutdown,
 			ControlPlane:   kn.ControlPlane,
 			KubeletVersion: kn.KubeletVersion,
@@ -250,10 +264,10 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 			v := float64(*n.Battery.Percent)
 			batteryPercent = &v
 		}
-		buffers.Add(kn.Name, "cpuPercent", raw.At, n.CPUPercent)
-		buffers.Add(kn.Name, "memPercent", raw.At, n.MemPercent)
-		buffers.Add(kn.Name, "tempC", raw.At, n.TempC)
-		buffers.Add(kn.Name, "batteryPercent", raw.At, batteryPercent)
+		buffers.Add(kn.Name, "cpuPercent", raw.At, tenth(n.CPUPercent))
+		buffers.Add(kn.Name, "memPercent", raw.At, tenth(n.MemPercent))
+		buffers.Add(kn.Name, "tempC", raw.At, tenth(n.TempC))
+		buffers.Add(kn.Name, "batteryPercent", raw.At, tenth(batteryPercent))
 		n.Series = buffers.Series(kn.Name, SeriesMetrics)
 
 		snap.Nodes = append(snap.Nodes, n)
@@ -438,10 +452,10 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 	// The fleet strip draws its own sparklines, so the aggregate needs a
 	// history of its own — recomputing one from the node series would
 	// average percentages the same way summarise refuses to.
-	buffers.Add(fleetKey, "cpuPercent", raw.At, snap.Fleet.CPUPercent)
-	buffers.Add(fleetKey, "memPercent", raw.At, snap.Fleet.MemPercent)
-	buffers.Add(fleetKey, "diskPercent", raw.At, snap.Fleet.DiskPercent)
-	buffers.Add(fleetKey, "tempC", raw.At, snap.Fleet.HottestC)
+	buffers.Add(fleetKey, "cpuPercent", raw.At, tenth(snap.Fleet.CPUPercent))
+	buffers.Add(fleetKey, "memPercent", raw.At, tenth(snap.Fleet.MemPercent))
+	buffers.Add(fleetKey, "diskPercent", raw.At, tenth(snap.Fleet.DiskPercent))
+	buffers.Add(fleetKey, "tempC", raw.At, tenth(snap.Fleet.HottestC))
 	snap.Fleet.Series = buffers.Series(fleetKey, FleetSeriesMetrics)
 
 	cutoff := raw.At.Add(-EventWindow)

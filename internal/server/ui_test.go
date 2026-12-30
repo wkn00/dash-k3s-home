@@ -16,30 +16,42 @@ func TestPageIsSelfContained(t *testing.T) {
 
 	// The SVG namespace URI is a constant, not a fetch, so match on the
 	// constructs that actually pull bytes over the network.
-	for _, forbidden := range []string{"<script src", "<link rel=\"stylesheet\"", "cdn.", "//unpkg", "integrity=", "@import"} {
+	for _, forbidden := range []string{"<script src", "<link rel=\"stylesheet\"", "googleapis", "gstatic", "cdn.", "//unpkg", "integrity=", "@import"} {
 		if strings.Contains(page, forbidden) {
 			t.Errorf("page references %q — it must load no external resources", forbidden)
 		}
 	}
 	for _, required := range []string{
-		"/api/state",
-		"prefers-color-scheme",
-		`id="nodes"`,
-		`id="events"`,
-		`id="degraded"`,
+		"/api/state", "/static/font/geist.woff2", "prefers-color-scheme",
+		`id="nodes"`, `id="events"`, `id="degraded"`,
 		// The 3D room: toggle, container, import map and the lazily
 		// imported same-origin module.
-		`id="view-3d"`,
-		`id="room3d"`,
-		`type="importmap"`,
-		`/static/room3d.js`,
+		`id="view-3d"`, `id="room3d"`, `type="importmap"`, `/static/room3d.js`,
 	} {
 		if !strings.Contains(page, required) {
 			t.Errorf("page is missing %q", required)
 		}
 	}
-	if strings.Contains(page, "innerHTML =") && !strings.Contains(page, "textContent") {
-		t.Error("page builds DOM with innerHTML only; event messages come from the cluster and must go through textContent")
+	// Event messages and names come from the cluster. The page builds its
+	// DOM from text nodes only, so there is no escaping to forget.
+	for _, sink := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"} {
+		if strings.Contains(page, sink) {
+			t.Errorf("page uses %s; cluster text must only ever become a text node", sink)
+		}
+	}
+}
+
+// An open tab must stay cheap: poll no faster than the cluster is sampled,
+// not at all while hidden, and send the tag that earns an empty 304.
+func TestPagePollsGently(t *testing.T) {
+	page := string(uiHTML)
+	for _, required := range []string{"sampleIntervalSeconds", "If-None-Match", "r.status !== 304", "visibilitychange", "document.hidden"} {
+		if !strings.Contains(page, required) {
+			t.Errorf("page is missing %q from its polling", required)
+		}
+	}
+	if strings.Contains(page, "setInterval(tick") {
+		t.Error("page polls on a fixed timer, which keeps running in a hidden tab")
 	}
 }
 
@@ -55,13 +67,13 @@ func TestSeverityShipsAWordNotJustAColour(t *testing.T) {
 	}
 }
 
-// Both dark-mode scopes must be present: the media query covers the OS
-// setting, the data-theme scope covers an explicit toggle.
+// Every colour is a light-dark() pair, so the OS setting works by default
+// and data-theme only has to pin color-scheme to override it.
 func TestDarkModeIsSelectedForBothScopes(t *testing.T) {
 	page := string(uiHTML)
-	for _, scope := range []string{`:root:where(:not([data-theme="light"]))`, `:root[data-theme="dark"]`} {
+	for _, scope := range []string{"color-scheme: light dark", `:root[data-theme="light"] { color-scheme: light`, `:root[data-theme="dark"] { color-scheme: dark`, "light-dark("} {
 		if !strings.Contains(page, scope) {
-			t.Errorf("page is missing the dark-mode scope %s", scope)
+			t.Errorf("page is missing the theme rule %s", scope)
 		}
 	}
 }
@@ -125,17 +137,17 @@ func TestPageRendersTheDeviceIdentity(t *testing.T) {
 	}
 }
 
-// Every chassis class the agent can report needs a glyph. A class with no
-// entry would silently fall back to the generic box, which is the one
-// outcome that looks like the feature works when it does not.
-func TestEveryChassisClassHasAGlyph(t *testing.T) {
+// Every chassis class the agent can report needs wording. A class with no
+// entry would show the agent's raw vocabulary instead of a word a person
+// would use.
+func TestEveryChassisClassHasWording(t *testing.T) {
 	page := string(uiHTML)
 	for _, class := range []string{
 		"laptop", "desktop", "mini-pc", "all-in-one", "server",
 		"sbc", "embedded", "tablet", "stick-pc", "vm",
 	} {
 		if !strings.Contains(page, class) {
-			t.Errorf("page has no glyph or wording for chassis class %q", class)
+			t.Errorf("page has no wording for chassis class %q", class)
 		}
 	}
 	if !strings.Contains(page, "unidentified device") {
@@ -148,44 +160,49 @@ func TestEveryChassisClassHasAGlyph(t *testing.T) {
 	}
 }
 
-// The overview KPI row is what makes ten devices readable, so the page has
-// to actually consume it.
+// The headline and the capacity panel answer "is it fine, and for how
+// long" before anyone reads a single device.
 func TestPageRendersTheFleetSummary(t *testing.T) {
 	keys := marshalledKeys(t, state.Fleet{})
 	page := string(uiHTML)
 
-	if !strings.Contains(page, `id="kpis"`) {
-		t.Error("page is missing the overview KPI row")
+	for _, required := range []string{`id="head"`, `id="issues"`, `id="capacity"`} {
+		if !strings.Contains(page, required) {
+			t.Errorf("page is missing %q from the overview", required)
+		}
 	}
 	for _, field := range []string{
-		"devices", "ready", "onBattery", "pods", "workloadsDegraded",
 		"cpuCores", "memTotalBytes", "cpuPercent", "memPercent",
-		"diskPercent", "hottestNode", "hottestC", "workloadsTotal",
+		"hottestNode", "hottestC", "workloadsDegraded", "workloadsTotal", "series",
 	} {
 		if _, ok := keys[field]; !ok {
 			t.Errorf("state.Fleet no longer marshals %q — the page cannot render it", field)
 			continue
 		}
-		if !strings.Contains(page, "."+field) {
+		if !strings.Contains(page, "fleet."+field) {
 			t.Errorf("page never reads fleet.%s", field)
 		}
 	}
 }
 
-// Ten cards do not fit on a screen at the height three cards used, so the
-// page ships two densities and remembers which one was chosen.
-func TestPageOffersADensityToggle(t *testing.T) {
-	page := string(uiHTML)
-	for _, required := range []string{`id="density-compact"`, `id="density-detailed"`, "aria-pressed", "localStorage"} {
-		if !strings.Contains(page, required) {
-			t.Errorf("page is missing %q from the density toggle", required)
-		}
+// Cordoned is Ready with a catch, and the catch is invisible unless said.
+func TestPageReportsCordonedDevices(t *testing.T) {
+	if _, ok := marshalledKeys(t, state.Node{})["cordoned"]; !ok {
+		t.Fatal("state.Node no longer marshals cordoned")
 	}
-	// Storage throws outright in a private window, and a dashboard that
-	// fails to render because it could not remember a layout preference
-	// would be a poor trade.
-	if !strings.Contains(page, "try { localStorage") {
-		t.Error("page reads localStorage without a guard; it throws in a private window")
+	page := string(uiHTML)
+	if !strings.Contains(page, "n.cordoned") || !strings.Contains(page, "is cordoned") {
+		t.Error("page never says that a device is cordoned")
+	}
+}
+
+// Search and the chart are how one device is picked out of many.
+func TestPageOffersSearchAndHistory(t *testing.T) {
+	page := string(uiHTML)
+	for _, required := range []string{`id="palette"`, `id="find"`, "ctrlKey", `id="chart"`, `id="metric"`, `id="range"`, "aria-pressed"} {
+		if !strings.Contains(page, required) {
+			t.Errorf("page is missing %q", required)
+		}
 	}
 }
 
@@ -232,17 +249,16 @@ func TestPageRendersAWorkloadsSection(t *testing.T) {
 	}
 }
 
-// The placement answer — which device a pod is actually on — lives in the
-// device's pop-out modal rather than a standalone table, so it has to read
-// every field state.Pod marshals, the same way the node card is checked
-// against state.Node.
+// The placement answer — which device a pod is actually on — is the pod
+// map plus the drawer, so together they read every field state.Pod
+// marshals, the same way the device is checked against state.Node.
 func TestPageRendersPodPlacement(t *testing.T) {
 	keys := marshalledKeys(t, state.Pod{})
 	page := string(uiHTML)
 
-	for _, required := range []string{"drill-list", "drill-row", `id="device-modal"`} {
+	for _, required := range []string{`id="map"`, `id="drawer"`} {
 		if !strings.Contains(page, required) {
-			t.Errorf("page is missing %q, the device pop-out", required)
+			t.Errorf("page is missing %q", required)
 		}
 	}
 	for _, field := range []string{"namespace", "name", "node", "phase", "healthy", "restarts", "createdAt", "workload"} {
@@ -250,24 +266,36 @@ func TestPageRendersPodPlacement(t *testing.T) {
 			t.Errorf("state.Pod no longer marshals %q — the page cannot render it", field)
 			continue
 		}
-		if !strings.Contains(page, "."+field) {
-			t.Errorf("page never reads p.%s, so the pop-out is missing it", field)
+		if !strings.Contains(page, "p."+field) {
+			t.Errorf("page never reads p.%s, so pod placement is missing it", field)
 		}
 	}
 }
 
-// Clicking anywhere on a device card is how you find out what's running on
-// it — not a small button inside it — so the whole card has to be wired up
-// as a real, keyboard-operable trigger for the pop-out, not just a div with
-// a click handler nothing else can reach.
-func TestDeviceCardsOpenAPopOutOnClick(t *testing.T) {
+// Quotas, limits, volumes and services have no other home on the page than
+// the namespace drawer.
+func TestNamespaceDrawerRendersItsContents(t *testing.T) {
+	keys := marshalledKeys(t, state.Namespace{})
 	page := string(uiHTML)
-	for _, required := range []string{
-		`class="device-modal"`, "showModal()", "role\", \"button\"", "tabindex", "keydown",
-		"e.key === \"Enter\"",
-	} {
+	for _, field := range []string{"podCount", "workloadCount", "unhealthyWorkloads", "quota", "limitRanges", "pvcs", "services"} {
+		if _, ok := keys[field]; !ok {
+			t.Errorf("state.Namespace no longer marshals %q", field)
+			continue
+		}
+		if !strings.Contains(page, "ns."+field) {
+			t.Errorf("page never reads ns.%s", field)
+		}
+	}
+}
+
+// A device opens its drawer from a real <button>, which brings keyboard
+// and screen-reader support with it, and a refresh must not take the
+// keyboard focus away from it.
+func TestDevicesOpenADrawer(t *testing.T) {
+	page := string(uiHTML)
+	for _, required := range []string{`h("button", { class: "dev`, "showModal()", "openDevice(", "keepFocus("} {
 		if !strings.Contains(page, required) {
-			t.Errorf("page is missing %q from the device card's pop-out trigger", required)
+			t.Errorf("page is missing %q from the device drawer", required)
 		}
 	}
 }
