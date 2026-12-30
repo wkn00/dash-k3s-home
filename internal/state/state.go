@@ -458,9 +458,21 @@ func Assemble(raw collect.Raw, buffers *ring.Set, interval time.Duration) Snapsh
 	buffers.Add(fleetKey, "tempC", raw.At, tenth(snap.Fleet.HottestC))
 	snap.Fleet.Series = buffers.Series(fleetKey, FleetSeriesMetrics)
 
+	podsOnShutdown := map[string]bool{}
+	for _, pod := range raw.Pods {
+		if shutdownNodes[pod.NodeName] {
+			podsOnShutdown[pod.Namespace+"/"+pod.Name] = true
+		}
+	}
+
 	cutoff := raw.At.Add(-EventWindow)
 	for _, ev := range raw.Warnings {
-		if name, ok := strings.CutPrefix(ev.Object, "Node/"); ok && ev.Reason == "NodeNotReady" && shutdownNodes[name] {
+		// A machine that is off on purpose is not news, whoever reports it:
+		// Longhorn keeps its own Node objects under the same names.
+		if name, ok := strings.CutPrefix(ev.Object, "Node/"); ok && shutdownNodes[name] {
+			continue
+		}
+		if name, ok := strings.CutPrefix(ev.Object, "Pod/"); ok && ev.Reason == "NodeNotReady" && podsOnShutdown[ev.Namespace+"/"+name] {
 			continue
 		}
 		if ev.At.Before(cutoff) {
