@@ -287,7 +287,7 @@
     <div class="stage">
       <div class="seg views" role="group" aria-label="Devices view">
         <button type="button" id="view-cards" aria-pressed="true">Shelf</button>
-        <button type="button" id="view-3d" aria-pressed="false">3D room</button>
+        <button type="button" id="view-3d" aria-pressed="false">3D view</button>
       </div>
       <div class="shelf" id="shelf"><div class="row" id="nodes" role="group" aria-label="Devices"></div></div>
       <div class="room3d" id="room3d" hidden><div class="room3d-msg" id="room3d-msg" role="status"></div></div>
@@ -862,16 +862,16 @@ async function setView(v) {
   if (!want3d) { if (room) room.setVisible(false); return; }
   if (room) { room.setVisible(true); if (snap) room.update(snap); return; }
   roomLoading = true;
-  roomMessage("Loading the 3D room…");
+  roomMessage("Loading the 3D view…");
   try {
-    const mod = await import("/static/room3d.js?v=0.22.0");
+    const mod = await import("/static/room3d.js");
     room = mod.mount($("room3d"), { dark: isDark(), onDetails: openDevice, onError: roomMessage });
     roomMessage("");
     if (snap) room.update(snap);
     if ($("room3d").hidden) room.setVisible(false);
   } catch (err) {
     room = null;
-    roomMessage("The 3D room could not be loaded. The shelf still works.");
+    roomMessage("The 3D view could not be loaded. The shelf still works.");
     console.error("3D room:", err);
   } finally { roomLoading = false; }
 }

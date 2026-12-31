@@ -44,20 +44,24 @@ devices, workloads and namespaces.
 - **Live history without a metrics stack.** ~2 hours of sparkline history
   per node lives in an in-memory ring buffer — reset on restart, by design.
   This is a "right now" view, not a Prometheus replacement.
-- **A 3D server room, on request.** The shelf has a
-  Shelf | 3D room toggle. The room is modelled on a real homelab shelf:
-  laptop nodes stand on edge in a black pegboard tray with white patch
-  cables looping to a switch, in a white-panelled room with a wood floor
-  (non-laptops sit on the floor behind). Each device shows its live state:
-  LED bars along the top edge for CPU, memory, disk and battery, side vents
-  that glow with temperature, a blinking link LED, pods as orbs above it,
-  and a red beacon when something is wrong. It follows the page theme:
-  daylight normally, lights-out with glowing LEDs and bloom in dark mode.
-  Hover for numbers, click for the same details as the shelf. three.js
-  (r160) is vendored under `internal/server/static/vendor/`, embedded in the
-  binary and fetched only the first time the room is opened; without WebGL
-  the toggle is disabled and the shelf is unaffected. Unknown readings are
-  drawn as a dim dotted bar, never as zero.
+- **A 3D view, on request.** The shelf has a Shelf | 3D view toggle. The
+  cluster stands on a stone deck beside a mountain lake, and everything in
+  the scene is live: running machines are open with CPU, memory, disk,
+  temperature, battery, pods and CPU history on their own screens (machines
+  without one get a monitor); each pod is a light set into the deck in front
+  of its node; pulses run along glass fibres to the switch, faster on a
+  busier node; vents glow with temperature. Planned shutdowns sleep in a
+  rack behind and come back out when they return. A node that is down gets a
+  red ring. It follows the page theme: misty dawn in light mode, and in dark
+  mode an aurora whose brightness is the cluster's recent CPU, oldest on the
+  left. Hover a light for the pod's name, click a machine to move to its
+  screen, use the arrow keys and Esc to get around, Ctrl + scroll to zoom.
+  Every model and texture is generated in code. three.js (r160) is vendored
+  under `internal/server/static/vendor/`, embedded in the binary and fetched
+  only the first time the view is opened; without WebGL the toggle is
+  disabled. It draws nothing while hidden or scrolled out of sight, halves
+  its frame rate when idle, and lowers its own quality on a slow computer.
+  Unknown readings are a dash and a dotted track, never zero.
 - **Read-only, cluster-wide, by design.** RBAC grants only `get/list/watch`;
   no write verb should ever be added.
 
@@ -93,7 +97,7 @@ internal/agent/        agent HTTP handler (GET /hw)
 internal/state/        raw sample -> rendered snapshot (nullable fields, worst-first sort)
 internal/ring/         fixed-capacity in-memory ring buffer for sparkline history
 internal/server/       dashboard HTTP server + embedded UI (go:embed)
-internal/server/static/  3D room: room3d.js (scene), room3d-logic.js (pure, node-tested), vendor/ (three.js r160)
+internal/server/static/  3D view: room3d.js (scene), room3d-world.js, room3d-models.js, room3d-logic.js (pure, node-tested), vendor/ (three.js r160)
 k8s/                   deploy manifests, applied in numeric order
 ```
 
